@@ -1,0 +1,6 @@
+Fontes embutidas nos relatórios HTML para torná-los 100% autocontidos (sem requisições externas).
+
+- Onest (Latin subset, variável) — SIL Open Font License 1.1 — https://fonts.google.com/specimen/Onest
+- Geist Mono (Latin subset, variável) — SIL Open Font License 1.1 — https://fonts.google.com/specimen/Geist+Mono
+
+Os arquivos WOFF2 são os subsets Latin usados no site idpedro.com.br (via next/font/google) e são embutidos em base64 pelo scripts/render_report.py.

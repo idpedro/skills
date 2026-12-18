@@ -1,0 +1,107 @@
+{
+ "G-HTTP": {
+  "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes",
+  "title": "Como os códigos de status HTTP afetam a Pesquisa Google",
+  "type": "OFICIAL"
+ },
+ "G-301": {
+  "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects",
+  "title": "Redirecionamentos e a Pesquisa Google",
+  "type": "OFICIAL"
+ },
+ "G-RTXT": {
+  "url": "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt",
+  "title": "Como o Google interpreta o robots.txt",
+  "type": "OFICIAL"
+ },
+ "G-CANON": {
+  "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
+  "title": "Consolidar URLs duplicadas",
+  "type": "OFICIAL"
+ },
+ "G-HREF": {
+  "url": "https://developers.google.com/search/docs/specialty/international/localized-versions",
+  "title": "Versões localizadas da página",
+  "type": "OFICIAL"
+ },
+ "G-TITLE": {
+  "url": "https://developers.google.com/search/docs/appearance/title-link",
+  "title": "Links de título na Pesquisa",
+  "type": "OFICIAL"
+ },
+ "G-SNIP": {
+  "url": "https://developers.google.com/search/docs/appearance/snippet",
+  "title": "Controle de snippets",
+  "type": "OFICIAL"
+ },
+ "G-DATES": {
+  "url": "https://developers.google.com/search/docs/appearance/publication-dates",
+  "title": "Datas de publicação",
+  "type": "OFICIAL"
+ },
+ "G-JS": {
+  "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
+  "title": "Noções básicas de SEO com JavaScript",
+  "type": "OFICIAL"
+ },
+ "G-LINKS": {
+  "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+  "title": "Links rastreáveis",
+  "type": "OFICIAL"
+ },
+ "G-HC": {
+  "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+  "title": "Conteúdo útil, confiável e para pessoas",
+  "type": "OFICIAL"
+ },
+ "G-TECH": {
+  "url": "https://developers.google.com/search/docs/essentials/technical",
+  "title": "Requisitos técnicos",
+  "type": "OFICIAL"
+ },
+ "G-SDINTRO": {
+  "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
+  "title": "Introdução aos dados estruturados",
+  "type": "OFICIAL"
+ },
+ "G-SDPOL": {
+  "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+  "title": "Diretrizes de dados estruturados",
+  "type": "OFICIAL"
+ },
+ "G-AIOPT": {
+  "url": "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
+  "title": "Recursos de IA e seu site",
+  "type": "OFICIAL"
+ },
+ "OAI-BOTS": {
+  "url": "https://developers.openai.com/api/docs/bots",
+  "title": "Overview of OpenAI crawlers",
+  "type": "OFICIAL"
+ },
+ "ANT-BOTS": {
+  "url": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+  "title": "Anthropic crawlers",
+  "type": "OFICIAL"
+ },
+ "BING-AIPERF": {
+  "url": "https://blogs.bing.com/webmaster/February-2026/Introducing-AI-Performance-in-Bing-Webmaster-Tools-Public-Preview",
+  "title": "AI Performance no Bing Webmaster Tools",
+  "type": "OFICIAL"
+ },
+ "AGG": {
+  "url": "https://arxiv.org/abs/2311.09735",
+  "title": "GEO: Generative Engine Optimization",
+  "type": "ESTUDO"
+ },
+ "AH-LLMS": {
+  "url": "https://ahrefs.com/blog/llmstxt-study/",
+  "title": "Estudo da Ahrefs sobre llms.txt",
+  "type": "PRÁTICA"
+ },
+ "VERCEL": {
+  "url": "https://vercel.com/blog/the-rise-of-the-ai-crawler",
+  "title": "The rise of the AI crawler",
+  "type": "PRÁTICA"
+ }
+}

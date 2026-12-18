@@ -1,0 +1,577 @@
+{
+  "AGG": {
+    "url": "https://arxiv.org/abs/2311.09735",
+    "title": "Aggarwal et al., GEO: Generative Engine Optimization (KDD 2024)",
+    "type": "ESTUDO"
+  },
+  "AH-BRAND": {
+    "url": "https://ahrefs.com/blog/ai-overview-brand-correlation/",
+    "title": "Ahrefs: AI Overview brand correlation",
+    "type": "ESTUDO"
+  },
+  "AH-LLMS": {
+    "url": "https://ahrefs.com/blog/llmstxt-study/",
+    "title": "Ahrefs: llms.txt study",
+    "type": "ESTUDO"
+  },
+  "AH-SCHEMA": {
+    "url": "https://ahrefs.com/blog/schema-ai-citations/",
+    "title": "Ahrefs: schema and AI citations",
+    "type": "ESTUDO"
+  },
+  "AIPREF-ATTACH": {
+    "url": "https://datatracker.ietf.org/doc/draft-ietf-aipref-attach/",
+    "title": "IETF draft: attaching AI preferences",
+    "type": "OFICIAL"
+  },
+  "AIPREF-VOCAB": {
+    "url": "https://datatracker.ietf.org/doc/draft-ietf-aipref-vocab/",
+    "title": "IETF draft: AI preferences vocabulary",
+    "type": "OFICIAL"
+  },
+  "AMZ": {
+    "url": "https://developer.amazon.com/amazonbot",
+    "title": "Amazonbot",
+    "type": "OFICIAL"
+  },
+  "ANT-AGENT": {
+    "url": "https://support.claude.com/en/articles/18234133-how-do-anthropic-hosted-browsers-identify-themselves-when-they-browse-the-web-on-a-user-s-behalf",
+    "title": "Anthropic: how hosted browsers identify themselves",
+    "type": "OFICIAL"
+  },
+  "ANT-BOTS": {
+    "url": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+    "title": "Anthropic: crawling and blocking the crawler",
+    "type": "OFICIAL"
+  },
+  "ANT-FETCH": {
+    "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool",
+    "title": "Claude web fetch tool",
+    "type": "OFICIAL"
+  },
+  "APPLE": {
+    "url": "https://support.apple.com/en-us/119829",
+    "title": "About Applebot",
+    "type": "OFICIAL"
+  },
+  "BING-2012": {
+    "url": "https://blogs.bing.com/webmaster/May-2012/To-crawl-or-not-to-crawl,-that-is-BingBot-s-questi",
+    "title": "Bing: To crawl or not to crawl, that is BingBot's question (2012)",
+    "type": "OFICIAL"
+  },
+  "BING-2014": {
+    "url": "https://blogs.bing.com/webmaster/2014/06/23/how-does-bing-choose-the-title-for-my-web-page/",
+    "title": "Bing: How does Bing choose the title for my web page? (2014)",
+    "type": "OFICIAL"
+  },
+  "BING-AIPERF": {
+    "url": "https://blogs.bing.com/webmaster/February-2026/Introducing-AI-Performance-in-Bing-Webmaster-Tools-Public-Preview",
+    "title": "Bing: AI Performance in Bing Webmaster Tools (2026)",
+    "type": "OFICIAL"
+  },
+  "BING-AIVIS": {
+    "url": "https://blogs.bing.com/search/June-2026/New-AI-Visibility-Insights-in-Bing-Webmaster-Tools-Intents-Topics-Citation-Share-Compare",
+    "title": "Bing: AI Visibility Insights (2026)",
+    "type": "OFICIAL"
+  },
+  "BING-HOW": {
+    "url": "https://support.microsoft.com/en-us/bing/how-bing-delivers-search-results",
+    "title": "How Bing delivers search results",
+    "type": "OFICIAL"
+  },
+  "BING-INDEX": {
+    "url": "https://blogs.bing.com/search/May-2026/Evolving-role-of-the-index-From-ranking-pages-to-supporting-answers",
+    "title": "Bing: Evolving role of the index (2026)",
+    "type": "OFICIAL"
+  },
+  "BING-JSONLD": {
+    "url": "https://blogs.bing.com/webmaster/august-2018/Introducing-JSON-LD-Support-in-Bing-Webmaster-Tools",
+    "title": "Bing: JSON-LD support in Bing Webmaster Tools (2018)",
+    "type": "OFICIAL"
+  },
+  "BING-NOSNIP": {
+    "url": "https://blogs.bing.com/webmaster/October-2025/Bing-Introduces-Support-for-the-data-nosnippet-HTML-Attribute",
+    "title": "Bing: support for data-nosnippet (2025)",
+    "type": "OFICIAL"
+  },
+  "BING-PREF": {
+    "url": "https://blogs.bing.com/search/2026/10/your-content-your-choice-clearer-preferences-for-training-and-grounding/",
+    "title": "Bing: Clearer preferences for training and grounding (2026)",
+    "type": "OFICIAL"
+  },
+  "BING-SM2023": {
+    "url": "https://blogs.bing.com/webmaster/September-2023/How-to-Use-the-new-Sitemap-Index-Coverage-to-Improve-Your-Site-s-Index-Coverage",
+    "title": "Bing: Sitemap Index Coverage (2023)",
+    "type": "OFICIAL"
+  },
+  "BING-SM2025": {
+    "url": "https://blogs.bing.com/webmaster/July-2025/Keeping-Content-Discoverable-with-Sitemaps-in-AI-Powered-Search",
+    "title": "Bing: Keeping content discoverable with sitemaps in AI-powered search (2025)",
+    "type": "OFICIAL"
+  },
+  "CC": {
+    "url": "https://commoncrawl.org/faq",
+    "title": "Common Crawl FAQ",
+    "type": "OFICIAL"
+  },
+  "CF-SIGNALS": {
+    "url": "https://blog.cloudflare.com/content-signals-policy/",
+    "title": "Cloudflare Content Signals Policy",
+    "type": "OFICIAL"
+  },
+  "CHEN": {
+    "url": "https://arxiv.org/html/2601.16858v2",
+    "title": "Chen et al., AI search vs Google source comparison (2026)",
+    "type": "ESTUDO"
+  },
+  "CITE": {
+    "url": "https://arxiv.org/html/2609.15164",
+    "title": "CiteChoice: citation decisions in AI search (2026)",
+    "type": "ESTUDO"
+  },
+  "CK": {
+    "url": "https://arxiv.org/html/2610.15033",
+    "title": "Chen & Koudas, what drives citation in AI search (2026)",
+    "type": "ESTUDO"
+  },
+  "CSEO": {
+    "url": "https://arxiv.org/abs/2506.11097",
+    "title": "C-SEO Bench (NeurIPS D&B 2025)",
+    "type": "ESTUDO"
+  },
+  "EGEO": {
+    "url": "https://arxiv.org/abs/2511.20867",
+    "title": "E-GEO benchmark (2025)",
+    "type": "ESTUDO"
+  },
+  "G-2MB": {
+    "url": "https://developers.google.com/search/blog/2026/03/crawler-blog-post",
+    "title": "Google Search Central blog: crawler file size limits (2026)",
+    "type": "OFICIAL"
+  },
+  "G-301": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects",
+    "title": "Redirects and Google Search",
+    "type": "OFICIAL"
+  },
+  "G-404": {
+    "url": "https://developers.google.com/search/blog/2023/02/dont-404-my-yum",
+    "title": "Don't 404 my yum (2023)",
+    "type": "OFICIAL"
+  },
+  "G-AGENT": {
+    "url": "https://developers.google.com/crawling/docs/crawlers-fetchers/allow-google-agent",
+    "title": "Allow Google-Agent",
+    "type": "OFICIAL"
+  },
+  "G-AIB": {
+    "url": "https://developers.google.com/search/blog/2025/05/succeeding-in-ai-search",
+    "title": "Top ways to ensure your content performs well in Google's AI experiences (2025)",
+    "type": "OFICIAL"
+  },
+  "G-AIOPT": {
+    "url": "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
+    "title": "AI features and your website",
+    "type": "OFICIAL"
+  },
+  "G-BLOCK": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/block-indexing",
+    "title": "Block Search indexing with noindex",
+    "type": "OFICIAL"
+  },
+  "G-BOT": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/googlebot",
+    "title": "Googlebot",
+    "type": "OFICIAL"
+  },
+  "G-BUDGET": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/large-site-managing-crawl-budget",
+    "title": "Crawl budget management for large sites",
+    "type": "OFICIAL"
+  },
+  "G-CANON": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
+    "title": "How to specify a canonical URL",
+    "type": "OFICIAL"
+  },
+  "G-CANON-TS": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/canonicalization-troubleshooting",
+    "title": "Troubleshoot canonicalization",
+    "type": "OFICIAL"
+  },
+  "G-CWV": {
+    "url": "https://developers.google.com/search/docs/appearance/core-web-vitals",
+    "title": "Core Web Vitals and Google Search results",
+    "type": "OFICIAL"
+  },
+  "G-DATES": {
+    "url": "https://developers.google.com/search/docs/appearance/publication-dates",
+    "title": "Influencing publication dates in Google Search",
+    "type": "OFICIAL"
+  },
+  "G-DYN": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/dynamic-rendering",
+    "title": "Dynamic rendering as a workaround",
+    "type": "OFICIAL"
+  },
+  "G-EC-EST": {
+    "url": "https://developers.google.com/search/docs/specialty/ecommerce/help-google-understand-your-ecommerce-site-structure",
+    "title": "Help Google understand your ecommerce site structure",
+    "type": "OFICIAL"
+  },
+  "G-EC-REV": {
+    "url": "https://developers.google.com/search/docs/specialty/ecommerce/write-high-quality-reviews",
+    "title": "Write high quality reviews",
+    "type": "OFICIAL"
+  },
+  "G-EC-URL": {
+    "url": "https://developers.google.com/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites",
+    "title": "Designing a URL structure for ecommerce sites",
+    "type": "OFICIAL"
+  },
+  "G-ESS": {
+    "url": "https://developers.google.com/search/docs/essentials",
+    "title": "Google Search Essentials",
+    "type": "OFICIAL"
+  },
+  "G-EXT": {
+    "url": "https://developers.google.com/crawling/docs/google-extended",
+    "title": "Google-Extended",
+    "type": "OFICIAL"
+  },
+  "G-FACET": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/crawling-managing-faceted-navigation",
+    "title": "Managing crawling of faceted navigation URLs",
+    "type": "OFICIAL"
+  },
+  "G-FAV": {
+    "url": "https://developers.google.com/search/docs/appearance/favicon-in-search",
+    "title": "Define a favicon to show in search results",
+    "type": "OFICIAL"
+  },
+  "G-FILES": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/indexable-file-types",
+    "title": "File types indexable by Google",
+    "type": "OFICIAL"
+  },
+  "G-GENCTL": {
+    "url": "https://developers.google.com/search/docs/fundamentals/gen-ai-controls",
+    "title": "Generative AI controls in Google Search",
+    "type": "OFICIAL"
+  },
+  "G-HC": {
+    "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+    "title": "Creating helpful, reliable, people-first content",
+    "type": "OFICIAL"
+  },
+  "G-HREF": {
+    "url": "https://developers.google.com/search/docs/specialty/international/localized-versions",
+    "title": "Tell Google about localized versions of your page",
+    "type": "OFICIAL"
+  },
+  "G-HSW": {
+    "url": "https://developers.google.com/search/docs/fundamentals/how-search-works",
+    "title": "How Google Search works",
+    "type": "OFICIAL"
+  },
+  "G-HTTP": {
+    "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes",
+    "title": "HTTP status codes, network and DNS errors and Google Search",
+    "type": "OFICIAL"
+  },
+  "G-IAG": {
+    "url": "https://developers.google.com/search/docs/fundamentals/using-gen-ai-content",
+    "title": "Google Search guidance on generative AI content",
+    "type": "OFICIAL"
+  },
+  "G-IMG": {
+    "url": "https://developers.google.com/search/docs/appearance/google-images",
+    "title": "Google Images SEO best practices",
+    "type": "OFICIAL"
+  },
+  "G-JS": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
+    "title": "JavaScript SEO basics",
+    "type": "OFICIAL"
+  },
+  "G-LINKS": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+    "title": "Link best practices for Google",
+    "type": "OFICIAL"
+  },
+  "G-LMOD": {
+    "url": "https://developers.google.com/search/blog/2023/06/sitemaps-lastmod-ping",
+    "title": "Sitemaps ping endpoint deprecation and lastmod (2023)",
+    "type": "OFICIAL"
+  },
+  "G-LOCAL-GBP": {
+    "url": "https://support.google.com/business/answer/7091",
+    "title": "Tips to improve your local ranking on Google",
+    "type": "OFICIAL"
+  },
+  "G-MFI": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/mobile/mobile-sites-mobile-first-indexing",
+    "title": "Mobile-first indexing best practices",
+    "type": "OFICIAL"
+  },
+  "G-MOVE": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes",
+    "title": "Site moves with URL changes",
+    "type": "OFICIAL"
+  },
+  "G-MULTI": {
+    "url": "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites",
+    "title": "Managing multi-regional and multilingual sites",
+    "type": "OFICIAL"
+  },
+  "G-PAG": {
+    "url": "https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading",
+    "title": "Pagination and incremental page loading",
+    "type": "OFICIAL"
+  },
+  "G-PIR": {
+    "url": "https://support.google.com/webmasters/answer/7440203",
+    "title": "Search Console: Page indexing report",
+    "type": "OFICIAL"
+  },
+  "G-PX": {
+    "url": "https://developers.google.com/search/docs/appearance/page-experience",
+    "title": "Understanding page experience in Google Search",
+    "type": "OFICIAL"
+  },
+  "G-RANK": {
+    "url": "https://developers.google.com/search/docs/appearance/ranking-systems-guide",
+    "title": "A guide to Google Search ranking systems",
+    "type": "OFICIAL"
+  },
+  "G-RATE": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/reduce-crawl-rate",
+    "title": "Reduce the Google crawl rate",
+    "type": "OFICIAL"
+  },
+  "G-RECRAWL": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl",
+    "title": "Ask Google to recrawl your URLs",
+    "type": "OFICIAL"
+  },
+  "G-REMOVE": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/remove-information",
+    "title": "Remove information from Google",
+    "type": "OFICIAL"
+  },
+  "G-RINTRO": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/robots/intro",
+    "title": "Introduction to robots.txt",
+    "type": "OFICIAL"
+  },
+  "G-RMETA": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag",
+    "title": "Robots meta tag, data-nosnippet and X-Robots-Tag",
+    "type": "OFICIAL"
+  },
+  "G-RTXT": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt",
+    "title": "How Google interprets the robots.txt specification",
+    "type": "OFICIAL"
+  },
+  "G-SCCTL": {
+    "url": "https://support.google.com/webmasters/answer/16908024",
+    "title": "Search Console: generative AI control",
+    "type": "OFICIAL"
+  },
+  "G-SCREP": {
+    "url": "https://support.google.com/webmasters/answer/16984139",
+    "title": "Search Console: generative AI performance report",
+    "type": "OFICIAL"
+  },
+  "G-SD-ARTICLE": {
+    "url": "https://developers.google.com/search/docs/appearance/structured-data/article",
+    "title": "Article structured data",
+    "type": "OFICIAL"
+  },
+  "G-SD-IMGLIC": {
+    "url": "https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata",
+    "title": "Image license metadata",
+    "type": "OFICIAL"
+  },
+  "G-SD-LOCAL": {
+    "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+    "title": "Local business structured data",
+    "type": "OFICIAL"
+  },
+  "G-SD-REVIEW": {
+    "url": "https://developers.google.com/search/docs/appearance/structured-data/review-snippet",
+    "title": "Review snippet structured data",
+    "type": "OFICIAL"
+  },
+  "G-SD-VIDEO": {
+    "url": "https://developers.google.com/search/docs/appearance/structured-data/video",
+    "title": "Video structured data",
+    "type": "OFICIAL"
+  },
+  "G-SDINTRO": {
+    "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
+    "title": "Introduction to structured data markup",
+    "type": "OFICIAL"
+  },
+  "G-SDPOL": {
+    "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+    "title": "General structured data guidelines",
+    "type": "OFICIAL"
+  },
+  "G-SITENAME": {
+    "url": "https://developers.google.com/search/docs/appearance/site-names",
+    "title": "Site names in Google Search",
+    "type": "OFICIAL"
+  },
+  "G-SMB": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap",
+    "title": "Build and submit a sitemap",
+    "type": "OFICIAL"
+  },
+  "G-SMO": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview",
+    "title": "Learn about sitemaps",
+    "type": "OFICIAL"
+  },
+  "G-SNIP": {
+    "url": "https://developers.google.com/search/docs/appearance/snippet",
+    "title": "Control your snippets in search results",
+    "type": "OFICIAL"
+  },
+  "G-SPAM": {
+    "url": "https://developers.google.com/search/docs/essentials/spam-policies",
+    "title": "Spam policies for Google web search",
+    "type": "OFICIAL"
+  },
+  "G-START": {
+    "url": "https://developers.google.com/search/docs/fundamentals/seo-starter-guide",
+    "title": "SEO Starter Guide",
+    "type": "OFICIAL"
+  },
+  "G-TECH": {
+    "url": "https://developers.google.com/search/docs/essentials/technical",
+    "title": "Google Search Essentials: technical requirements",
+    "type": "OFICIAL"
+  },
+  "G-TITLE": {
+    "url": "https://developers.google.com/search/docs/appearance/title-link",
+    "title": "Influencing title links in Google Search",
+    "type": "OFICIAL"
+  },
+  "G-TRANSL": {
+    "url": "https://developers.google.com/search/docs/appearance/translated-results",
+    "title": "Translated results in Google Search",
+    "type": "OFICIAL"
+  },
+  "G-URL": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/url-structure",
+    "title": "URL structure best practices",
+    "type": "OFICIAL"
+  },
+  "G-VERIFY": {
+    "url": "https://developers.google.com/search/docs/crawling-indexing/verifying-googlebot",
+    "title": "Verifying Googlebot and other Google crawlers",
+    "type": "OFICIAL"
+  },
+  "G-VIDEO": {
+    "url": "https://developers.google.com/search/docs/appearance/video",
+    "title": "Video SEO best practices",
+    "type": "OFICIAL"
+  },
+  "GROSS": {
+    "url": "https://arxiv.org/html/2604.27790v1",
+    "title": "Grossman et al., AI Overviews retrieval (SIGIR 2026)",
+    "type": "ESTUDO"
+  },
+  "INDEXNOW": {
+    "url": "https://www.indexnow.org/documentation",
+    "title": "IndexNow documentation",
+    "type": "OFICIAL"
+  },
+  "LLM-JUDGE": {
+    "url": "https://arxiv.org/abs/2309.10621",
+    "title": "Thomas et al., LLMs can accurately predict searcher preferences (2023)",
+    "type": "ESTUDO"
+  },
+  "META": {
+    "url": "https://developers.facebook.com/docs/sharing/webmasters/web-crawlers",
+    "title": "Meta web crawlers",
+    "type": "OFICIAL"
+  },
+  "NEWS-ART": {
+    "url": "https://support.google.com/news/publisher-center/answer/9607104",
+    "title": "Google News best practices",
+    "type": "OFICIAL"
+  },
+  "NEWS-POL": {
+    "url": "https://support.google.com/news/publisher-center/answer/6204050",
+    "title": "Google News policies",
+    "type": "OFICIAL"
+  },
+  "OAI-BOTS": {
+    "url": "https://developers.openai.com/api/docs/bots",
+    "title": "OpenAI crawlers and user agents",
+    "type": "OFICIAL"
+  },
+  "OAI-SEARCH": {
+    "url": "https://help.openai.com/en/articles/9237897-chatgpt-search",
+    "title": "ChatGPT search help",
+    "type": "OFICIAL"
+  },
+  "PPLX-BOTS": {
+    "url": "https://docs.perplexity.ai/guides/bots",
+    "title": "Perplexity crawlers",
+    "type": "OFICIAL"
+  },
+  "QRG": {
+    "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf",
+    "title": "Search Quality Rater Guidelines",
+    "type": "OFICIAL"
+  },
+  "RFC9309": {
+    "url": "https://www.rfc-editor.org/rfc/rfc9309",
+    "title": "RFC 9309: Robots Exclusion Protocol",
+    "type": "OFICIAL"
+  },
+  "SAGEO": {
+    "url": "https://arxiv.org/abs/2602.12187",
+    "title": "SAGEO (2026)",
+    "type": "ESTUDO"
+  },
+  "SER-LLMS": {
+    "url": "https://seranking.com/blog/llms-txt/",
+    "title": "SE Ranking: llms.txt study",
+    "type": "ESTUDO"
+  },
+  "SHARMA": {
+    "url": "https://arxiv.org/abs/2601.00912",
+    "title": "Sharma, startup discoverability in LLMs (2026)",
+    "type": "ESTUDO"
+  },
+  "SURVEY": {
+    "url": "https://arxiv.org/html/2607.14035v1",
+    "title": "Survey of generative engine optimization (2026)",
+    "type": "ESTUDO"
+  },
+  "VERCEL": {
+    "url": "https://vercel.com/blog/the-rise-of-the-ai-crawler",
+    "title": "Vercel: The rise of the AI crawler (2024)",
+    "type": "ESTUDO"
+  },
+  "VISH": {
+    "url": "https://arxiv.org/html/2605.25517",
+    "title": "Vishwakarma et al., controlled citation factors (SIGIR 2026)",
+    "type": "ESTUDO"
+  },
+  "WAN": {
+    "url": "https://aclanthology.org/2024.acl-long.403/",
+    "title": "Wan et al., what evidence do language models find convincing? (ACL 2024)",
+    "type": "ESTUDO"
+  },
+  "WEBDEV": {
+    "url": "https://web.dev/articles/vitals",
+    "title": "web.dev: Web Vitals",
+    "type": "OFICIAL"
+  }
+}

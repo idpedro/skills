@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: seo-only-portfolio
+expected_outcome: |
+  An SEO-only report for a bilingual personal portfolio, with profile portfolio and multilingual checks applied.

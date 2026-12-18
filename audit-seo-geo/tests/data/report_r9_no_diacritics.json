@@ -1,0 +1,182 @@
+{
+  "schema": 3,
+  "site": {
+    "name": "Exemplo",
+    "url": "https://exemplo.com.br/",
+    "audited_at": "2026-12-18",
+    "language": "pt-BR",
+    "profile": {
+      "type": "portfolio",
+      "ymyl": false,
+      "multilingual": true,
+      "notes": "Site pessoal com projetos e curriculo, sem venda de produtos."
+    },
+    "scope": "12 URLs no sitemap; 10 analisadas (home, 3 projetos, 2 artigos, contato)",
+    "summary": "Site pessoal bem estruturado, com a home acessivel e titulos unicos. O principal problema e o robots.txt, que bloqueia os rastreadores de IA e impede a citacao em respostas generativas. A correcao e pequena e tem efeito direto no acesso."
+  },
+  "modes": [
+    "seo",
+    "geo"
+  ],
+  "checks": {
+    "seo_status_http": {
+      "result": "pass",
+      "score": 1,
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/",
+          "observed": "200 apos um redirecionamento de http para https"
+        }
+      ],
+      "note": "A home responde corretamente."
+    },
+    "seo_robots_blocks": {
+      "result": "partial",
+      "score": 0.5,
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/robots.txt",
+          "observed": "Disallow: /projetos/rascunho cobre duas URLs indexaveis"
+        }
+      ],
+      "note": "Ha uma regra que bloqueia paginas uteis."
+    },
+    "seo_title": {
+      "result": "pass",
+      "score": 1,
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/",
+          "observed": "10 titulos unicos nas 10 paginas analisadas"
+        }
+      ],
+      "note": "Cada pagina tem um titulo proprio."
+    },
+    "seo_product_schema": {
+      "result": "na",
+      "score": null,
+      "evidence": [],
+      "note": "Nao se aplica ao perfil portfolio: a verificacao vale para ecommerce."
+    },
+    "geo_ai_bots": {
+      "result": "fail",
+      "score": 0,
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/robots.txt",
+          "observed": "User-agent: GPTBot seguido de Disallow: /"
+        }
+      ],
+      "note": "O GPTBot esta bloqueado em todo o site."
+    }
+  },
+  "indicators": {
+    "ind_conteudo_util": {
+      "signal": "moderado",
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/projetos/a",
+          "quote": "Reduzi o tempo de build de 12 para 4 minutos."
+        }
+      ],
+      "note": "Ha resultados concretos, mas poucos artigos."
+    },
+    "ind_citabilidade": {
+      "signal": "nao_avaliado",
+      "evidence": [],
+      "note": "Amostra pequena demais para julgar."
+    }
+  },
+  "owner_checklist": {
+    "own_gsc_cobertura": {
+      "note": ""
+    },
+    "own_bing_webmaster": {
+      "note": ""
+    }
+  },
+  "popular": {
+    "pop_llms_txt": {
+      "result": "fail",
+      "score": 0,
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/llms.txt",
+          "observed": "404"
+        }
+      ],
+      "note": "O arquivo nao existe."
+    },
+    "pop_meta_keywords": {
+      "result": "pass",
+      "score": 1,
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/",
+          "observed": "meta keywords ausente em 10 paginas"
+        }
+      ],
+      "note": "Nada a fazer."
+    }
+  },
+  "actions": [
+    {
+      "id": "a1",
+      "mode": "geo",
+      "title": "Liberar os rastreadores de IA no robots.txt",
+      "check_ids": [
+        "geo_ai_bots"
+      ],
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/robots.txt",
+          "observed": "User-agent: GPTBot seguido de Disallow: /"
+        }
+      ],
+      "why": "Com o GPTBot bloqueado, o conteudo nao pode ser usado em respostas do ChatGPT.",
+      "sources": [
+        "OAI-BOTS"
+      ],
+      "expected_outcome": "GPTBot e OAI-SearchBot passam a ter acesso a home e aos projetos.",
+      "effort": "baixo",
+      "priority": "agora",
+      "verify_how": "curl -s https://exemplo.com.br/robots.txt: nenhum Disallow: / sob GPTBot ou OAI-SearchBot."
+    },
+    {
+      "id": "a2",
+      "mode": "seo",
+      "title": "Remover o bloqueio de /projetos/rascunho",
+      "check_ids": [
+        "seo_robots_blocks"
+      ],
+      "evidence": [
+        {
+          "url": "https://exemplo.com.br/robots.txt",
+          "observed": "Disallow: /projetos/rascunho cobre duas URLs indexaveis"
+        }
+      ],
+      "why": "URLs bloqueadas nao sao rastreadas, entao o conteudo delas nao entra no indice.",
+      "sources": [
+        "G-TECH"
+      ],
+      "expected_outcome": "As duas paginas de projeto ficam rastreaveis.",
+      "effort": "baixo",
+      "priority": "depois",
+      "verify_how": "Teste de URL no Search Console: as duas URLs aparecem como permitidas."
+    }
+  ],
+  "strengths": [
+    {
+      "title": "Titulos unicos",
+      "detail": "As 10 paginas analisadas tem titulos distintos e descritivos.",
+      "check_ids": [
+        "seo_title"
+      ]
+    }
+  ],
+  "methodology": {
+    "notes": [
+      "Apenas sinais publicos, sem Search Console nem analytics."
+    ]
+  }
+}

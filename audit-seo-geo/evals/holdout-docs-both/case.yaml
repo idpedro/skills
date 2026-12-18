@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: holdout-docs-both
+expected_outcome: |
+  Held-out site type (documentation) that was never used to tune the skill: a full SEO+GEO report.

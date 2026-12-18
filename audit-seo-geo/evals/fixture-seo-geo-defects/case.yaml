@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: fixture-seo-geo-defects
+expected_outcome: |
+  Full SEO+GEO audit of the local fixture site (start it first: python3 tests/serve_fixture.py 8765). Planted defects are detected and clean signals are not failed.

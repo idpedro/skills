@@ -1,0 +1,462 @@
+{
+  "version": "3.0",
+  "scale": {
+    "max": 100,
+    "bands": [
+      [
+        0,
+        49,
+        "ruim"
+      ],
+      [
+        50,
+        89,
+        "precisa melhorar"
+      ],
+      [
+        90,
+        100,
+        "bom"
+      ]
+    ],
+    "provisional_coverage": 0.7,
+    "exclusion_cap": 49
+  },
+  "site_types": [
+    "blog",
+    "ecommerce",
+    "local",
+    "docs",
+    "portfolio",
+    "news",
+    "saas",
+    "institucional"
+  ],
+  "modes": {
+    "seo": {
+      "name": "SEO",
+      "description": "Se o Google e o Bing conseguem rastrear, indexar e mostrar bem as páginas.",
+      "categories": [
+        {
+          "id": "seo_acesso",
+          "name": "Acesso e indexação",
+          "weight": 30,
+          "description": "Se os robôs de busca chegam às páginas e podem indexá-las.",
+          "checks": [
+            {
+              "id": "seo_status_http",
+              "spec_ids": [
+                "SEO-01",
+                "SEO-02"
+              ],
+              "label": "Páginas respondem 200 sem cadeias de redirecionamento",
+              "what": "Status HTTP final e número de saltos de cada URL da amostra.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 10,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-HTTP",
+                "G-301"
+              ]
+            },
+            {
+              "id": "seo_robots",
+              "spec_ids": [
+                "SEO-05"
+              ],
+              "label": "robots.txt não bloqueia páginas importantes",
+              "what": "Regras de robots.txt para Googlebot e Bingbot.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-RTXT"
+              ]
+            },
+            {
+              "id": "seo_canonical",
+              "spec_ids": [
+                "SEO-12"
+              ],
+              "label": "Canonical autorreferente e coerente",
+              "what": "rel=canonical em cada página da amostra.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 6,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-CANON"
+              ]
+            },
+            {
+              "id": "seo_hreflang",
+              "spec_ids": [
+                "SEO-30"
+              ],
+              "label": "hreflang recíproco entre versões de idioma",
+              "what": "Anotações hreflang com retorno e x-default.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 3,
+              "applies_to": [
+                "multilingual"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-HREF"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seo_aparencia",
+          "name": "Aparência no resultado",
+          "weight": 20,
+          "description": "Título, snippet e dados estruturados que o buscador usa para montar o resultado.",
+          "checks": [
+            {
+              "id": "seo_title",
+              "spec_ids": [
+                "SEO-40"
+              ],
+              "label": "Título único e descritivo por página",
+              "what": "<title> presente, único e com o nome do site.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 6,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-TITLE"
+              ]
+            },
+            {
+              "id": "seo_snippet",
+              "spec_ids": [
+                "SEO-44"
+              ],
+              "label": "Página elegível a snippet (sem nosnippet)",
+              "what": "Ausência de nosnippet e max-snippet:0.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SNIP"
+              ]
+            },
+            {
+              "id": "seo_sd_article",
+              "spec_ids": [
+                "SEO-52"
+              ],
+              "label": "Article com datas em posts",
+              "what": "JSON-LD Article com datePublished e dateModified.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "blog",
+                "news"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-DATES"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seo_conteudo",
+          "name": "Conteúdo rastreável",
+          "weight": 15,
+          "description": "Se o conteúdo e os links existem no HTML que o robô recebe.",
+          "checks": [
+            {
+              "id": "seo_html_bruto",
+              "spec_ids": [
+                "SEO-20"
+              ],
+              "label": "Conteúdo principal no HTML servido",
+              "what": "Texto principal presente sem executar JavaScript.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 7,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-JS"
+              ]
+            },
+            {
+              "id": "seo_links",
+              "spec_ids": [
+                "SEO-22"
+              ],
+              "label": "Links internos rastreáveis (<a href>)",
+              "what": "Navegação feita com âncoras reais.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-LINKS"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "geo": {
+      "name": "GEO",
+      "description": "Se buscadores com IA conseguem acessar, extrair e citar o conteúdo.",
+      "inherits": [
+        "seo_status_http",
+        "seo_robots",
+        "seo_snippet"
+      ],
+      "categories": [
+        {
+          "id": "geo_acesso",
+          "name": "Acesso dos robôs de IA",
+          "weight": 40,
+          "description": "Se os robôs de busca das operadoras de IA podem buscar as páginas.",
+          "checks": [
+            {
+              "id": "seo_status_http",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_robots",
+              "kind": "inherited"
+            },
+            {
+              "id": "geo_oai_searchbot",
+              "spec_ids": [
+                "GEO-03"
+              ],
+              "label": "OAI-SearchBot liberado",
+              "what": "robots.txt e resposta HTTP para OAI-SearchBot.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "OAI-BOTS"
+              ]
+            },
+            {
+              "id": "geo_claude_search",
+              "spec_ids": [
+                "GEO-05"
+              ],
+              "label": "Claude-SearchBot liberado",
+              "what": "robots.txt e resposta HTTP para Claude-SearchBot.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 7,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "ANT-BOTS"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "geo_extracao",
+          "name": "Extração do conteúdo",
+          "weight": 20,
+          "description": "Se o conteúdo pode ser lido sem JavaScript e citado em trechos.",
+          "checks": [
+            {
+              "id": "seo_snippet",
+              "kind": "inherited"
+            },
+            {
+              "id": "geo_sem_js",
+              "spec_ids": [
+                "GEO-12"
+              ],
+              "label": "Respostas legíveis sem JavaScript",
+              "what": "Fatos principais no HTML servido aos robôs de IA.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 6,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "VERCEL"
+              ]
+            },
+            {
+              "id": "geo_dados_visiveis",
+              "spec_ids": [
+                "GEO-15"
+              ],
+              "label": "Dados estruturados batem com o texto visível",
+              "what": "JSON-LD coerente com o conteúdo da página.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 4,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SDPOL"
+              ]
+            }
+          ]
+        }
+      ],
+      "scope_label": "mede acesso e elegibilidade, não citações"
+    }
+  },
+  "indicators": {
+    "seo": [
+      {
+        "id": "ind_conteudo_util",
+        "spec_ids": [
+          "SEO-60"
+        ],
+        "label": "Conteúdo útil e feito para pessoas",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-HC"
+        ]
+      }
+    ],
+    "geo": [
+      {
+        "id": "ind_respostas_diretas",
+        "spec_ids": [
+          "GEO-20"
+        ],
+        "label": "Respostas diretas no início das seções",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "AGG"
+        ]
+      }
+    ]
+  },
+  "owner_checklist": {
+    "seo": [
+      {
+        "id": "own_gsc_cobertura",
+        "spec_ids": [
+          "SEO-100"
+        ],
+        "label": "Cobertura no Search Console",
+        "how": "Search Console → Páginas: veja quais URLs estão fora do índice e o motivo.",
+        "sources": [
+          "G-TECH"
+        ]
+      }
+    ],
+    "geo": [
+      {
+        "id": "own_bing_ai",
+        "spec_ids": [
+          "GEO-38"
+        ],
+        "label": "Desempenho em IA no Bing",
+        "how": "Bing Webmaster Tools → AI Performance: citações por página.",
+        "sources": [
+          "BING-AIPERF"
+        ]
+      }
+    ]
+  },
+  "popular": {
+    "name": "Práticas populares",
+    "checks": [
+      {
+        "id": "pop_llms_txt",
+        "spec_ids": [
+          "GEO-28"
+        ],
+        "label": "Arquivo /llms.txt",
+        "what": "Existência de /llms.txt na raiz.",
+        "weight": 1,
+        "why_not_scored": "Nenhuma operadora de busca declara usar llms.txt, e o estudo da Ahrefs não achou efeito em citações.",
+        "sources": [
+          "G-AIOPT",
+          "AH-LLMS"
+        ]
+      },
+      {
+        "id": "pop_faq_schema",
+        "spec_ids": [
+          "SEO-120"
+        ],
+        "label": "Schema FAQPage",
+        "what": "JSON-LD FAQPage nas páginas.",
+        "weight": 1,
+        "why_not_scored": "O Google restringiu o resultado rico de FAQ a sites de governo e saúde em 2023.",
+        "sources": [
+          "G-SDINTRO"
+        ]
+      },
+      {
+        "id": "pop_howto",
+        "spec_ids": [
+          "SEO-121"
+        ],
+        "label": "Schema HowTo",
+        "what": "JSON-LD HowTo em tutoriais.",
+        "weight": 1,
+        "why_not_scored": "O resultado rico de HowTo foi descontinuado pelo Google.",
+        "sources": [
+          "G-SDINTRO"
+        ]
+      }
+    ]
+  }
+}

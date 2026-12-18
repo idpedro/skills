@@ -1,0 +1,2384 @@
+{
+  "version": "3.0",
+  "scale": {
+    "max": 100,
+    "bands": [
+      [
+        0,
+        49,
+        "ruim"
+      ],
+      [
+        50,
+        89,
+        "precisa melhorar"
+      ],
+      [
+        90,
+        100,
+        "bom"
+      ]
+    ],
+    "provisional_coverage": 0.7,
+    "exclusion_cap": 49
+  },
+  "site_types": [
+    "blog",
+    "ecommerce",
+    "local",
+    "docs",
+    "portfolio",
+    "news",
+    "saas",
+    "institucional"
+  ],
+  "applies_when": {
+    "js_heavy": "Main content, links or head tags are missing from the raw HTML and appear only after JavaScript runs (SPA or client-rendered shell).",
+    "multilingual": "The site serves two or more language or regional versions.",
+    "paid_or_ugc_links": "The site carries paid, sponsored or user-generated outbound links (comments, forums, reviews, affiliate links).",
+    "sitemap_relevant": "The site publishes a sitemap, or has more than ~500 pages, is new, has few external links, or is news/media heavy.",
+    "large_site": "10,000+ URLs that change daily, or 1,000,000+ URLs.",
+    "article_pages": "The sample includes articles, posts, news or reviews.",
+    "has_video": "A sampled page has a video as main or prominent content.",
+    "has_structured_data": "Any sampled page carries JSON-LD, microdata or RDFa. SEO-46 (WebSite on the home) is scored separately in every profile.",
+    "has_review_markup": "Any sampled page carries Review or AggregateRating markup.",
+    "has_ads_or_modals": "Ads, cookie walls, newsletter or app-install modals appear on load.",
+    "faceted_or_paginated": "The site has filters, internal search, calendars or paginated listings reachable by links.",
+    "has_documents": "The site serves documents (PDF, docs pages, downloadable files) as content."
+  },
+  "modes": {
+    "seo": {
+      "name": "SEO",
+      "categories": [
+        {
+          "id": "seo_acesso",
+          "name": "Acesso e indexação",
+          "weight": 25,
+          "description": "Se o buscador consegue pedir, ler e indexar as páginas: status HTTP, robots.txt, noindex, diretivas de snippet, bloqueio de robôs, tipo e tamanho do arquivo.",
+          "checks": [
+            {
+              "id": "seo_status_http",
+              "spec_ids": [
+                "SEO-01",
+                "SEO-11"
+              ],
+              "label": "Páginas indexáveis respondem 200 e o servidor fica estável",
+              "what": "Confere se as URLs amostradas terminam em 200, sem redirecionar para página de erro, e se não aparecem 5xx ou 429 na coleta.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 10,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-TECH",
+                "G-HTTP",
+                "G-RATE",
+                "G-404"
+              ]
+            },
+            {
+              "id": "seo_404_real",
+              "spec_ids": [
+                "SEO-02"
+              ],
+              "label": "URL inexistente responde 404 de verdade",
+              "what": "Pede uma URL inventada e confere se a resposta é 404 ou 410, e não 200 com aviso de “não encontrado” (soft 404).",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-JS",
+                "G-HTTP",
+                "G-PIR"
+              ]
+            },
+            {
+              "id": "seo_robots_bloqueio",
+              "spec_ids": [
+                "SEO-03",
+                "SEO-14"
+              ],
+              "label": "robots.txt libera páginas e recursos para Googlebot e Bingbot",
+              "what": "Aplica as regras do robots.txt, pelo grupo de user-agent mais específico, às URLs amostradas e aos JS, CSS e imagens que elas usam.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 10,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-TECH",
+                "G-RTXT",
+                "G-JS",
+                "BING-2012"
+              ]
+            },
+            {
+              "id": "seo_robots_arquivo",
+              "spec_ids": [
+                "SEO-04",
+                "SEO-05"
+              ],
+              "label": "robots.txt na raiz, legível e sem erro de servidor",
+              "what": "Confere status, tamanho (menos de 500 KiB), UTF-8 sem BOM e redirects do /robots.txt; 5xx ou 429 nele fazem o Google parar de rastrear o site.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-RTXT",
+                "RFC9309"
+              ]
+            },
+            {
+              "id": "seo_noindex",
+              "spec_ids": [
+                "SEO-07"
+              ],
+              "label": "Sem noindex nas páginas que devem aparecer",
+              "what": "Procura noindex ou none na meta robots, na meta googlebot e no cabeçalho X-Robots-Tag das páginas amostradas.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 10,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-RMETA",
+                "G-HSW"
+              ]
+            },
+            {
+              "id": "seo_diretivas_restritivas",
+              "spec_ids": [
+                "SEO-09"
+              ],
+              "label": "Restrições de snippet, imagem e tradução só quando intencionais",
+              "what": "Procura nosnippet, max-snippet, noimageindex, unavailable_after vencida, data-nosnippet e notranslate, e conflitos entre meta e cabeçalho.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-RMETA",
+                "G-SNIP",
+                "G-TRANSL"
+              ]
+            },
+            {
+              "id": "seo_acesso_googlebot",
+              "spec_ids": [
+                "SEO-10"
+              ],
+              "label": "Googlebot não recebe 401 ou 403 do servidor, CDN ou firewall",
+              "what": "Repete o pedido com o user-agent do Googlebot e compara com o navegador. É prova parcial: os IPs reais do Google não são testados.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-PIR",
+                "G-HTTP",
+                "G-404"
+              ]
+            },
+            {
+              "id": "seo_formato_tamanho",
+              "spec_ids": [
+                "SEO-12",
+                "SEO-13"
+              ],
+              "label": "Tipo de arquivo correto e HTML dentro do limite de 2 MB",
+              "what": "Confere o Content-Type de páginas e documentos e se o HTML, cada JS ou CSS e os elementos-chave cabem nos 2 MB que o Googlebot baixa.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-TECH",
+                "G-FILES",
+                "G-2MB",
+                "G-BOT"
+              ]
+            },
+            {
+              "id": "seo_controle_indice",
+              "spec_ids": [
+                "SEO-06",
+                "SEO-23"
+              ],
+              "label": "noindex, robots.txt e canonical usados para o fim certo",
+              "what": "Cruza o Disallow do robots.txt com páginas que têm noindex, procura noindex ou crawl-delay dentro do robots.txt e duplicatas com noindex no lugar de canonical.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-RINTRO",
+                "G-BLOCK",
+                "G-RTXT",
+                "G-CANON"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seo_renderizacao",
+          "name": "Renderização e versão móvel",
+          "weight": 10,
+          "description": "Se o que importa aparece no HTML que o Google renderiza e se a versão móvel, que é a indexada, equivale à desktop.",
+          "checks": [
+            {
+              "id": "seo_render_js",
+              "spec_ids": [
+                "SEO-08",
+                "SEO-15",
+                "SEO-16"
+              ],
+              "label": "Conteúdo, links e diretivas presentes no HTML renderizado",
+              "what": "Compara o HTML bruto com o renderizado num navegador, sem clicar nem rolar: conteúdo principal, links, canonical, meta robots e dados estruturados precisam estar lá, e o JS não pode mudar noindex nem canonical.",
+              "kind": "scored",
+              "tier": "core_if_applicable",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script_headless",
+              "sources": [
+                "G-JS",
+                "G-2MB",
+                "G-CANON",
+                "G-MFI",
+                "G-PAG"
+              ],
+              "applies_when": "js_heavy"
+            },
+            {
+              "id": "seo_movel_paridade",
+              "spec_ids": [
+                "SEO-19"
+              ],
+              "label": "Versão móvel equivalente à desktop",
+              "what": "Compara a página pedida como celular e como desktop: conteúdo, título, descrição, meta robots, dados estruturados, alt, status e viewport.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-MFI",
+                "G-BOT"
+              ]
+            },
+            {
+              "id": "seo_js_recursos",
+              "spec_ids": [
+                "SEO-17",
+                "SEO-18"
+              ],
+              "label": "JS e CSS versionados e sem HTML especial para robôs",
+              "what": "Confere se os arquivos JS e CSS têm hash no nome e se o site entrega o mesmo HTML a robôs e navegadores, sem dynamic rendering.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-JS",
+                "G-DYN"
+              ],
+              "applies_when": "js_heavy"
+            }
+          ]
+        },
+        {
+          "id": "seo_canonica",
+          "name": "URL canônica e redirects",
+          "weight": 12,
+          "description": "Se cada conteúdo tem uma URL só e todos os sinais (redirects, canonical, links, sitemap, hreflang) apontam para ela.",
+          "checks": [
+            {
+              "id": "seo_variantes_url",
+              "spec_ids": [
+                "SEO-20"
+              ],
+              "label": "Variantes de URL convergem para uma versão com HTTPS válido",
+              "what": "Testa http e https, com e sem www, barra final, maiúsculas e parâmetros de rastreio; todas as variantes devem chegar à mesma URL por 301 ou 308.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 7,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-CANON",
+                "G-301",
+                "G-RANK"
+              ]
+            },
+            {
+              "id": "seo_canonical",
+              "spec_ids": [
+                "SEO-21",
+                "SEO-22"
+              ],
+              "label": "Canonical correto e sinais apontando para a URL canônica",
+              "what": "Se há rel=canonical, confere se é único, fica no <head>, é absoluto e aponta para URL 200 indexável; confere se links internos, sitemap e hreflang usam a URL canônica. Não ter canonical não é defeito.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-CANON",
+                "G-CANON-TS",
+                "G-MOVE"
+              ]
+            },
+            {
+              "id": "seo_redirects",
+              "spec_ids": [
+                "SEO-24"
+              ],
+              "label": "Redirects no servidor, do tipo certo e sem cadeias longas",
+              "what": "Segue cada cadeia até 10 saltos e confere o tipo (301/308 ou 302/307), loops, meta refresh e redirect feito por JavaScript.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-301",
+                "G-MOVE",
+                "G-HTTP"
+              ]
+            },
+            {
+              "id": "seo_urls_legiveis",
+              "spec_ids": [
+                "SEO-31"
+              ],
+              "label": "URLs simples e legíveis",
+              "what": "Analisa as URLs do sitemap e dos links: palavras em vez de só IDs, hífen, minúsculas consistentes, sem ID de sessão nem excesso de parâmetros.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 4,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-URL",
+                "G-START"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seo_links",
+          "name": "Links e descoberta",
+          "weight": 10,
+          "description": "Se o buscador encontra as páginas pelos links e, quando o site precisa, pelo sitemap.",
+          "checks": [
+            {
+              "id": "seo_links_rastreaveis",
+              "spec_ids": [
+                "SEO-27"
+              ],
+              "label": "Links internos em <a href> que o robô consegue seguir",
+              "what": "Conta navegação feita com onclick, javascript:, <span href> ou fragmento #, que o Googlebot não segue.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 7,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-LINKS",
+                "G-JS",
+                "G-START"
+              ]
+            },
+            {
+              "id": "seo_orfas",
+              "spec_ids": [
+                "SEO-28"
+              ],
+              "label": "Páginas importantes recebem link interno",
+              "what": "Marca como possível órfã a URL do sitemap que não recebe nenhum link interno nas páginas rastreadas da amostra.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-LINKS",
+                "G-SMO",
+                "G-EC-EST"
+              ]
+            },
+            {
+              "id": "seo_ancoras",
+              "spec_ids": [
+                "SEO-29"
+              ],
+              "label": "Texto âncora descritivo",
+              "what": "Procura âncoras vazias, genéricas (“clique aqui”, “saiba mais”) ou longas demais, e links de imagem sem alt.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 4,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-LINKS",
+                "G-START"
+              ]
+            },
+            {
+              "id": "seo_rel_links",
+              "spec_ids": [
+                "SEO-30"
+              ],
+              "label": "Links pagos e de usuários marcados com rel",
+              "what": "Confere sponsored, ugc ou nofollow em links pagos e de usuários, e se nofollow não foi aplicado em massa a links internos importantes.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-LINKS",
+                "G-START"
+              ],
+              "applies_when": "paid_or_ugc_links"
+            },
+            {
+              "id": "seo_sitemap",
+              "spec_ids": [
+                "SEO-33",
+                "SEO-34",
+                "SEO-35",
+                "SEO-36"
+              ],
+              "label": "Sitemap válido, limpo e com lastmod confiável, quando o site precisa",
+              "what": "Para site com mais de cerca de 500 páginas, novo, de notícias ou que já publica sitemap: descoberta, formato, limites, só URLs canônicas 200 e lastmod coerente; e o arquivo de chave do IndexNow, se usado.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 3,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SMO",
+                "G-SMB",
+                "G-LMOD",
+                "BING-SM2023",
+                "BING-SM2025",
+                "INDEXNOW"
+              ],
+              "applies_when": "sitemap_relevant"
+            },
+            {
+              "id": "seo_orcamento_rastreio",
+              "spec_ids": [
+                "SEO-37"
+              ],
+              "label": "Rastreio eficiente em site grande",
+              "what": "Para sites com 10 mil+ URLs que mudam todo dia, ou 1 milhão+: suporte a 304, sem soft 404 e sem cadeias longas de redirect.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-BUDGET"
+              ],
+              "applies_when": "large_site"
+            }
+          ]
+        },
+        {
+          "id": "seo_internacional",
+          "name": "Internacional",
+          "weight": 4,
+          "description": "Se cada idioma tem URL própria, hreflang recíproco e acesso sem redirect automático.",
+          "checks": [
+            {
+              "id": "seo_hreflang",
+              "spec_ids": [
+                "SEO-38",
+                "SEO-40"
+              ],
+              "label": "hreflang recíproco e canonical próprio em cada idioma",
+              "what": "Monta o grafo de hreflang: URL própria por idioma, reciprocidade, autorreferência, códigos ISO válidos, URLs absolutas, um só método e canonical de cada idioma apontando para ele mesmo.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 3,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-HREF",
+                "G-MULTI",
+                "G-CANON",
+                "BING-HOW"
+              ],
+              "applies_when": "multilingual"
+            },
+            {
+              "id": "seo_idioma_redirect",
+              "spec_ids": [
+                "SEO-39"
+              ],
+              "label": "Sem redirect automático por idioma ou IP",
+              "what": "Pede a página com e sem Accept-Language e confere que não há redirect automático entre idiomas e que há links visíveis para trocar de idioma.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-MULTI"
+              ],
+              "applies_when": "multilingual"
+            }
+          ]
+        },
+        {
+          "id": "seo_aparencia",
+          "name": "Aparência no resultado",
+          "weight": 10,
+          "description": "Se título, descrição, nome do site, favicon e datas cumprem as regras que tornam a página elegível a aparecer bem no resultado.",
+          "checks": [
+            {
+              "id": "seo_title",
+              "spec_ids": [
+                "SEO-41",
+                "SEO-43"
+              ],
+              "label": "Título único e descritivo em cada página",
+              "what": "Confere <title> não vazio, único na amostra, sem rótulo vago nem boilerplate repetido, no idioma da página, e og:title e og:site_name coerentes. Comprimento em caracteres não conta.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 6,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-TITLE",
+                "G-START",
+                "BING-2014"
+              ]
+            },
+            {
+              "id": "seo_h1",
+              "spec_ids": [
+                "SEO-42"
+              ],
+              "label": "Título principal visível na página",
+              "what": "Confere se há um heading principal visível (H1 ou equivalente em destaque) coerente com o <title>. Quantidade de H1 e ordem dos níveis não contam.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 4,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-TITLE"
+              ]
+            },
+            {
+              "id": "seo_meta_description",
+              "spec_ids": [
+                "SEO-44"
+              ],
+              "label": "Meta description própria nas páginas-chave",
+              "what": "Confere presença e repetição da meta description nas páginas-chave. Comprimento em caracteres não conta.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 4,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SNIP",
+                "G-START"
+              ]
+            },
+            {
+              "id": "seo_nome_site",
+              "spec_ids": [
+                "SEO-46"
+              ],
+              "label": "Nome do site declarado na home",
+              "what": "Confere WebSite com name e url na raiz do domínio, home indexável, nome conciso e o mesmo markup nas variantes da home.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SITENAME"
+              ]
+            },
+            {
+              "id": "seo_favicon",
+              "spec_ids": [
+                "SEO-47"
+              ],
+              "label": "Favicon válido para a busca",
+              "what": "Confere <link rel=\"icon\"> na home, imagem quadrada de pelo menos 8x8 px (melhor acima de 48x48), formato suportado, URL estável e rastreável.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 4,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-FAV"
+              ]
+            },
+            {
+              "id": "seo_read_more",
+              "spec_ids": [
+                "SEO-45"
+              ],
+              "label": "Conteúdo pronto para os links “Read more”",
+              "what": "Confere se o conteúdo relevante fica visível no carregamento, sem abas escondendo o principal, sem rolagem forçada por JS e sem apagar o hash da URL.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 1,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script_headless",
+              "sources": [
+                "G-SNIP"
+              ]
+            },
+            {
+              "id": "seo_datas",
+              "spec_ids": [
+                "SEO-48"
+              ],
+              "label": "Datas visíveis batem com os dados estruturados",
+              "what": "Em artigos, notícias e reviews: data de publicação e atualização visíveis e rotuladas, iguais a datePublished e dateModified, com fuso e sem data futura.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 3,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-DATES",
+                "G-SD-ARTICLE",
+                "QRG"
+              ],
+              "applies_when": "article_pages"
+            }
+          ]
+        },
+        {
+          "id": "seo_midia",
+          "name": "Imagens e vídeo",
+          "weight": 5,
+          "description": "Se imagens e vídeos podem ser encontrados, entendidos e exibidos pela busca.",
+          "checks": [
+            {
+              "id": "seo_imagens",
+              "spec_ids": [
+                "SEO-49",
+                "SEO-50"
+              ],
+              "label": "Imagens em <img> com alt e src válidos",
+              "what": "Confere imagens de conteúdo em <img src> (não só em CSS), alt descritivo nas informativas, src de reserva no srcset, extensão igual ao tipo real e nome de arquivo descritivo.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-IMG",
+                "G-START"
+              ]
+            },
+            {
+              "id": "seo_imagem_preferida",
+              "spec_ids": [
+                "SEO-51"
+              ],
+              "label": "Imagem principal indicada e acessível",
+              "what": "Confere og:image ou primaryImageOfPage, em boa resolução e sem proporção extrema, e se toda imagem citada nos dados estruturados responde e pode ser indexada.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-IMG",
+                "G-SDPOL"
+              ]
+            },
+            {
+              "id": "seo_imagens_descoberta",
+              "spec_ids": [
+                "SEO-52"
+              ],
+              "label": "Imagens descobríveis e com dados de licença",
+              "what": "Confere imagens relevantes em sitemap, imagens em CDN acessíveis e ImageObject com contentUrl e dados de licença quando se quer o selo “Licensable”.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "ecommerce",
+                "portfolio",
+                "news"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-IMG",
+                "G-SD-IMGLIC"
+              ]
+            },
+            {
+              "id": "seo_video",
+              "spec_ids": [
+                "SEO-53"
+              ],
+              "label": "Vídeo elegível: página própria, miniatura e VideoObject",
+              "what": "Em páginas com vídeo: o vídeo é o conteúdo principal, aparece no HTML renderizado sem clique, tem miniatura acessível de pelo menos 60x30 px e VideoObject com name, thumbnailUrl e uploadDate.",
+              "kind": "scored",
+              "tier": "core_if_applicable",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script_headless",
+              "sources": [
+                "G-VIDEO",
+                "G-SD-VIDEO"
+              ],
+              "applies_when": "has_video"
+            }
+          ]
+        },
+        {
+          "id": "seo_dados",
+          "name": "Dados estruturados",
+          "weight": 5,
+          "description": "Se o markup existente segue as diretrizes e tem o que cada tipo exige. Não ter markup não é defeito, exceto o WebSite da home.",
+          "checks": [
+            {
+              "id": "seo_schema_politicas",
+              "spec_ids": [
+                "SEO-54"
+              ],
+              "label": "Dados estruturados seguem as diretrizes",
+              "what": "Confere formato suportado (JSON-LD, microdata ou RDFa) com schema.org, parse sem erro, markup na página que descreve, nada que não esteja visível e duplicatas com o mesmo markup.",
+              "kind": "scored",
+              "tier": "core_if_applicable",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SDPOL",
+                "G-SDINTRO",
+                "BING-JSONLD"
+              ],
+              "applies_when": "has_structured_data"
+            },
+            {
+              "id": "seo_schema_obrigatorias",
+              "spec_ids": [
+                "SEO-55"
+              ],
+              "label": "Propriedades obrigatórias de cada tipo",
+              "what": "Confere, para cada tipo usado, as propriedades obrigatórias da documentação do Google; sem elas o tipo não é elegível a resultado rico.",
+              "kind": "scored",
+              "tier": "core_if_applicable",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SDPOL",
+                "G-SD-ARTICLE",
+                "G-SD-LOCAL",
+                "G-SD-REVIEW",
+                "G-SD-VIDEO",
+                "G-SD-IMGLIC"
+              ],
+              "applies_when": "has_structured_data"
+            },
+            {
+              "id": "seo_schema_reviews",
+              "spec_ids": [
+                "SEO-56"
+              ],
+              "label": "Avaliações marcadas são reais e permitidas",
+              "what": "Confere se Review e AggregateRating marcam avaliações visíveis de usuários reais, sem estrelas autoproduzidas em LocalBusiness ou Organization e sem notas copiadas de outros sites.",
+              "kind": "scored",
+              "tier": "core_if_applicable",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SD-REVIEW"
+              ],
+              "applies_when": "has_review_markup"
+            }
+          ]
+        },
+        {
+          "id": "seo_experiencia",
+          "name": "Experiência de página",
+          "weight": 5,
+          "description": "Core Web Vitals de campo, o único aspecto de experiência que entra diretamente no ranking, e interstícios que atrapalham o conteúdo.",
+          "checks": [
+            {
+              "id": "seo_cwv",
+              "spec_ids": [
+                "SEO-57"
+              ],
+              "label": "Core Web Vitals de campo (p75)",
+              "what": "Lê LCP, INP e CLS no p75 de usuários reais (CrUX), separados por celular e desktop. Sem dados de campo, fica não verificável; teste de laboratório não substitui.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 6,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-CWV",
+                "G-PX",
+                "WEBDEV"
+              ]
+            },
+            {
+              "id": "seo_intersticios",
+              "spec_ids": [
+                "SEO-58"
+              ],
+              "label": "Anúncios e pop-ups não cobrem o conteúdo",
+              "what": "Abre a página como celular e confere se modal, anúncio ou interstício cobre o conteúdo principal no carregamento.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script_headless",
+              "sources": [
+                "G-MFI",
+                "G-START",
+                "QRG",
+                "G-PX"
+              ],
+              "applies_when": "has_ads_or_modals"
+            }
+          ]
+        },
+        {
+          "id": "seo_spam",
+          "name": "Spam e manipulação",
+          "weight": 10,
+          "description": "Condições de falha das políticas de spam: só reprova com evidência clara, porque a consequência declarada é queda ou remoção.",
+          "checks": [
+            {
+              "id": "seo_cloaking",
+              "spec_ids": [
+                "SEO-75",
+                "SEO-82"
+              ],
+              "label": "Mesmo conteúdo e mesmo destino para robôs e pessoas",
+              "what": "Compara a página e os redirects servidos ao Googlebot, ao celular e ao navegador, e procura texto ou links escondidos só para robôs ou modelos.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script_headless",
+              "sources": [
+                "G-SPAM",
+                "QRG"
+              ]
+            },
+            {
+              "id": "seo_stuffing",
+              "spec_ids": [
+                "SEO-76"
+              ],
+              "label": "Sem acúmulo artificial de palavras-chave",
+              "what": "Procura repetição anormal de termos, listas de cidades ou números e blocos de texto sem sentido cheios de palavras-chave.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SPAM",
+                "G-START"
+              ]
+            },
+            {
+              "id": "seo_link_spam",
+              "spec_ids": [
+                "SEO-77",
+                "SEO-87"
+              ],
+              "label": "Sem links pagos disfarçados nem spam de usuários",
+              "what": "Confere links externos sem rel em padrões de venda ou troca, links de rodapé espalhados por clientes e comentários ou fóruns sem moderação nem rel=ugc.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SPAM",
+                "G-START"
+              ]
+            },
+            {
+              "id": "seo_escala",
+              "spec_ids": [
+                "SEO-78",
+                "SEO-81"
+              ],
+              "label": "Sem páginas em escala nem doorways",
+              "what": "Compara páginas da maior seção do sitemap: muitas páginas quase iguais por cidade, consulta ou variação, levando ao mesmo destino, indicam conteúdo em escala ou doorway.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SPAM",
+                "QRG",
+                "G-AIOPT"
+              ]
+            },
+            {
+              "id": "seo_scraping",
+              "spec_ids": [
+                "SEO-79"
+              ],
+              "label": "Conteúdo não copiado de outros sites",
+              "what": "Busca 2 a 3 frases exatas das páginas-chave na web e confere se o texto aparece antes em outros domínios sem valor acrescentado aqui.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SPAM",
+                "QRG"
+              ]
+            },
+            {
+              "id": "seo_malware",
+              "spec_ids": [
+                "SEO-83"
+              ],
+              "label": "Sem malware, phishing ou conteúdo injetado",
+              "what": "Procura scripts e redirects suspeitos, spam injetado (farmácia, cassino, links ocultos) e alerta no relatório público de Navegação segura do Google.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SPAM"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seo_tipo",
+          "name": "Específicos do tipo de site",
+          "weight": 4,
+          "description": "Regras que só existem para e-commerce, negócio local, notícias ou sites com filtros e paginação.",
+          "checks": [
+            {
+              "id": "seo_facetas_paginacao",
+              "spec_ids": [
+                "SEO-32",
+                "SEO-89",
+                "SEO-90",
+                "SEO-91"
+              ],
+              "label": "Filtros, buscas e paginação sem espaços infinitos",
+              "what": "Confere se filtros, busca interna e calendários não geram URLs sem fim, se filtro vazio responde 404, se cada página paginada tem URL, link e canonical próprios.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 3,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-URL",
+                "G-FACET",
+                "G-PAG",
+                "G-EC-URL",
+                "G-BUDGET"
+              ],
+              "applies_when": "faceted_or_paginated"
+            },
+            {
+              "id": "seo_categorias_vazias",
+              "spec_ids": [
+                "SEO-92"
+              ],
+              "label": "Categorias e produtos com conteúdo próprio",
+              "what": "Confere se páginas de categoria vazias ou sem conteúdo útil ficam fora do índice (noindex ou 404).",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "ecommerce"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-EC-URL",
+                "QRG"
+              ]
+            },
+            {
+              "id": "seo_nap_local",
+              "spec_ids": [
+                "SEO-94"
+              ],
+              "label": "Nome, endereço e telefone visíveis iguais ao LocalBusiness",
+              "what": "Compara nome, endereço, telefone e horário visíveis com o LocalBusiness (subtipo mais específico) da página.",
+              "kind": "scored",
+              "tier": "core_if_applicable",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "local"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-SD-LOCAL"
+              ]
+            },
+            {
+              "id": "seo_news",
+              "spec_ids": [
+                "SEO-95",
+                "SEO-96"
+              ],
+              "label": "Transparência exigida pelo Google News",
+              "what": "Confere bylines, datas, páginas de autor, publisher e contato; anúncios que não superam o conteúdo, patrocínio divulgado e opinião rotulada.",
+              "kind": "scored",
+              "tier": "core_if_applicable",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "news"
+              ],
+              "detection": "script",
+              "sources": [
+                "NEWS-POL",
+                "NEWS-ART",
+                "G-SD-ARTICLE",
+                "QRG"
+              ]
+            }
+          ]
+        }
+      ],
+      "excluded": []
+    },
+    "geo": {
+      "name": "GEO",
+      "inherits": [
+        "seo_status_http",
+        "seo_404_real",
+        "seo_noindex",
+        "seo_acesso_googlebot",
+        "seo_formato_tamanho",
+        "seo_robots_bloqueio",
+        "seo_robots_arquivo",
+        "seo_controle_indice",
+        "seo_render_js",
+        "seo_links_rastreaveis",
+        "seo_orfas",
+        "seo_sitemap",
+        "seo_datas",
+        "seo_cloaking",
+        "seo_stuffing",
+        "seo_escala"
+      ],
+      "categories": [
+        {
+          "id": "geo_portoes",
+          "name": "Portões herdados do SEO",
+          "weight": 40,
+          "description": "Página fora do índice ou bloqueada não entra nas respostas de IA. Estes checks vêm do SEO com o mesmo resultado e peso; o GEO não os pontua de novo.",
+          "checks": [
+            {
+              "id": "seo_status_http",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_404_real",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_noindex",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_acesso_googlebot",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_formato_tamanho",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_robots_bloqueio",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_robots_arquivo",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_controle_indice",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_render_js",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_links_rastreaveis",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_orfas",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_sitemap",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_datas",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_cloaking",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_stuffing",
+              "kind": "inherited"
+            },
+            {
+              "id": "seo_escala",
+              "kind": "inherited"
+            }
+          ]
+        },
+        {
+          "id": "geo_acesso_ia",
+          "name": "Acesso por operador de IA",
+          "weight": 45,
+          "description": "Se cada operador de IA pode buscar e citar o site: bots de busca e de fetch do usuário, separados dos bots de treino.",
+          "checks": [
+            {
+              "id": "geo_google_ia",
+              "spec_ids": [
+                "GEO-01"
+              ],
+              "label": "Google AI Overviews e AI Mode podem usar a página",
+              "what": "Lê nosnippet, max-snippet e data-nosnippet como controles de entrada da IA do Google: restrição não intencional numa página-chave tira a página do grounding.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "G-AIOPT",
+                "G-RMETA",
+                "G-GENCTL"
+              ]
+            },
+            {
+              "id": "geo_bing_copilot",
+              "spec_ids": [
+                "GEO-07"
+              ],
+              "label": "Bing e Copilot: preferências de grounding coerentes",
+              "what": "Confere meta Bingbot e X-Robots-Tag com ai-grounding e ai-training, uso de NoArchive ou NoCache como único controle de IA e data-nosnippet no conteúdo principal.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "BING-PREF",
+                "BING-NOSNIP",
+                "BING-INDEX"
+              ]
+            },
+            {
+              "id": "geo_openai",
+              "spec_ids": [
+                "GEO-04"
+              ],
+              "label": "ChatGPT search: OAI-SearchBot liberado",
+              "what": "Aplica o robots.txt ao OAI-SearchBot nas URLs amostradas e pede a home com esse user-agent; o ChatGPT-User é relatado à parte.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 9,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "OAI-BOTS",
+                "OAI-SEARCH"
+              ]
+            },
+            {
+              "id": "geo_anthropic",
+              "spec_ids": [
+                "GEO-06"
+              ],
+              "label": "Claude: Claude-SearchBot e Claude-User liberados",
+              "what": "Aplica o robots.txt ao Claude-SearchBot e ao Claude-User, que a Anthropic diz respeitar, nas URLs amostradas.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 6,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "ANT-BOTS"
+              ]
+            },
+            {
+              "id": "geo_perplexity",
+              "spec_ids": [
+                "GEO-05"
+              ],
+              "label": "Perplexity: PerplexityBot liberado",
+              "what": "Aplica o robots.txt ao PerplexityBot nas URLs amostradas e pede a home com esse user-agent; o Perplexity-User é relatado à parte.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": true,
+              "weight": 8,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "PPLX-BOTS"
+              ]
+            },
+            {
+              "id": "geo_apple",
+              "spec_ids": [
+                "GEO-08"
+              ],
+              "label": "Apple: Applebot liberado e com JS e CSS acessíveis",
+              "what": "Aplica o robots.txt ao Applebot (sem grupo próprio, ele segue o do Googlebot), confere JS e CSS liberados e páginas com isAccessibleForFree false.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 5,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "APPLE"
+              ]
+            },
+            {
+              "id": "geo_meta",
+              "spec_ids": [
+                "GEO-09"
+              ],
+              "label": "Meta AI: Meta-WebIndexer liberado",
+              "what": "Aplica o robots.txt ao Meta-WebIndexer, o bot que a Meta usa para citar e linkar nos produtos de IA.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 4,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "META"
+              ]
+            },
+            {
+              "id": "geo_amazon",
+              "spec_ids": [
+                "GEO-10"
+              ],
+              "label": "Amazon e Alexa: Amzn-SearchBot liberado",
+              "what": "Aplica o robots.txt ao Amzn-SearchBot e confere noindex ou none, que valem para os três agentes da Amazon.",
+              "kind": "scored",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 4,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "AMZ"
+              ]
+            },
+            {
+              "id": "geo_bots_treino",
+              "spec_ids": [
+                "GEO-03",
+                "GEO-11",
+                "GEO-13"
+              ],
+              "label": "Bots de treino e sinais de preferência (informativo)",
+              "what": "Relata a política para GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, meta-externalagent, Amazonbot e CCBot e os sinais Content-Usage e Content-Signal. Bloquear treino é escolha do dono e nunca é falha.",
+              "kind": "info",
+              "tier": "core",
+              "exclusion": false,
+              "weight": 0,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "OAI-BOTS",
+                "ANT-BOTS",
+                "APPLE",
+                "CC",
+                "G-EXT",
+                "GROSS",
+                "AIPREF-VOCAB",
+                "AIPREF-ATTACH",
+                "BING-PREF",
+                "CF-SIGNALS"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "geo_formato",
+          "name": "Formato e atualidade",
+          "weight": 15,
+          "description": "Se o conteúdo chega a agentes que não executam JavaScript, em formato que eles leem, e com data quando o tema pede.",
+          "checks": [
+            {
+              "id": "geo_html_inicial",
+              "spec_ids": [
+                "GEO-14"
+              ],
+              "label": "Conteúdo principal no HTML inicial, sem depender de JavaScript",
+              "what": "Confere se o texto principal e os links já estão no HTML recebido, antes de qualquer JavaScript; ChatGPT, Claude e Common Crawl não executam JS.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "VERCEL",
+                "ANT-FETCH",
+                "CC"
+              ],
+              "applies_when": "js_heavy"
+            },
+            {
+              "id": "geo_tipo_conteudo",
+              "spec_ids": [
+                "GEO-15"
+              ],
+              "label": "Conteúdo útil em HTML, texto ou PDF",
+              "what": "Confere se documentos e conteúdo útil são servidos como HTML, texto puro ou PDF, os tipos aceitos pelo fetch da Anthropic.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 1,
+              "applies_to": [
+                "all"
+              ],
+              "detection": "script",
+              "sources": [
+                "ANT-FETCH"
+              ],
+              "applies_when": "has_documents"
+            },
+            {
+              "id": "geo_data_visivel",
+              "spec_ids": [
+                "GEO-17"
+              ],
+              "label": "Data visível em temas sensíveis ao tempo",
+              "what": "Confere se páginas de tema sensível ao tempo mostram data de publicação ou atualização no texto, em <time> ou em datePublished/dateModified.",
+              "kind": "scored",
+              "tier": "conditional",
+              "exclusion": false,
+              "weight": 2,
+              "applies_to": [
+                "blog",
+                "news",
+                "ecommerce",
+                "docs"
+              ],
+              "detection": "script",
+              "sources": [
+                "VISH",
+                "CHEN"
+              ]
+            }
+          ]
+        }
+      ],
+      "excluded": [],
+      "scope_label": "mede acesso e elegibilidade, não citações"
+    }
+  },
+  "indicators": {
+    "seo": [
+      {
+        "id": "ind_substancia",
+        "spec_ids": [
+          "SEO-59"
+        ],
+        "label": "Substância mínima: página não fina, duplicada nem autogerada",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-HSW",
+          "G-PIR"
+        ]
+      },
+      {
+        "id": "ind_proposito",
+        "spec_ids": [
+          "SEO-60",
+          "SEO-70"
+        ],
+        "label": "Propósito claro e conteúdo principal fácil de achar",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-HC",
+          "QRG",
+          "G-AIB"
+        ]
+      },
+      {
+        "id": "ind_originalidade",
+        "spec_ids": [
+          "SEO-61"
+        ],
+        "label": "Informação, análise ou ponto de vista próprios",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-HC",
+          "QRG",
+          "G-RANK"
+        ]
+      },
+      {
+        "id": "ind_valor_comparativo",
+        "spec_ids": [
+          "SEO-62"
+        ],
+        "label": "Valor frente a outras páginas sobre o tema",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-HC"
+        ]
+      },
+      {
+        "id": "ind_experiencia",
+        "spec_ids": [
+          "SEO-63"
+        ],
+        "label": "Experiência de primeira mão visível",
+        "applies_to": [
+          "blog",
+          "ecommerce",
+          "docs",
+          "portfolio"
+        ],
+        "sources": [
+          "G-HC",
+          "QRG"
+        ]
+      },
+      {
+        "id": "ind_qualidade",
+        "spec_ids": [
+          "SEO-64",
+          "SEO-71"
+        ],
+        "label": "Bem produzido e sem afirmações exageradas",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-HC",
+          "G-START",
+          "QRG",
+          "NEWS-POL"
+        ]
+      },
+      {
+        "id": "ind_autoria_expertise",
+        "spec_ids": [
+          "SEO-65",
+          "SEO-66"
+        ],
+        "label": "Autoria evidente e domínio do tema",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-HC",
+          "QRG",
+          "G-SD-ARTICLE"
+        ]
+      },
+      {
+        "id": "ind_confianca",
+        "spec_ids": [
+          "SEO-67",
+          "SEO-68"
+        ],
+        "label": "Confiança proporcional ao risco, com Sobre e contato",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "QRG",
+          "G-HC",
+          "BING-HOW"
+        ]
+      },
+      {
+        "id": "ind_reputacao",
+        "spec_ids": [
+          "SEO-69"
+        ],
+        "label": "Reputação externa no tema (ausência é neutra)",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "QRG",
+          "BING-HOW"
+        ]
+      },
+      {
+        "id": "ind_atualidade",
+        "spec_ids": [
+          "SEO-72"
+        ],
+        "label": "Atualizado quando o tema exige",
+        "applies_to": [
+          "blog",
+          "docs",
+          "ecommerce",
+          "local",
+          "news"
+        ],
+        "sources": [
+          "G-RANK",
+          "BING-HOW",
+          "QRG"
+        ]
+      },
+      {
+        "id": "ind_automacao",
+        "spec_ids": [
+          "SEO-73"
+        ],
+        "label": "Automação e IA com revisão humana e divulgação",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-HC",
+          "G-IAG"
+        ]
+      },
+      {
+        "id": "ind_consultas_alvo",
+        "spec_ids": [
+          "SEO-74"
+        ],
+        "label": "Termos e intenção das consultas-alvo presentes",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-ESS",
+          "BING-HOW"
+        ]
+      },
+      {
+        "id": "ind_spam_julgado",
+        "spec_ids": [
+          "SEO-80",
+          "SEO-84",
+          "SEO-85",
+          "SEO-86"
+        ],
+        "label": "Sinais de spam que exigem julgamento",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-SPAM",
+          "QRG"
+        ]
+      },
+      {
+        "id": "ind_reviews_produto",
+        "spec_ids": [
+          "SEO-93"
+        ],
+        "label": "Reviews com uso próprio, comparação e prós e contras",
+        "applies_to": [
+          "ecommerce",
+          "blog"
+        ],
+        "sources": [
+          "G-EC-REV",
+          "G-RANK"
+        ]
+      },
+      {
+        "id": "ind_portfolio",
+        "spec_ids": [
+          "SEO-97"
+        ],
+        "label": "Portfólio demonstra habilidade com evidência",
+        "applies_to": [
+          "portfolio"
+        ],
+        "sources": [
+          "QRG"
+        ]
+      },
+      {
+        "id": "ind_docs",
+        "spec_ids": [
+          "SEO-98"
+        ],
+        "label": "Documentação exata, atual e com passos completos",
+        "applies_to": [
+          "docs",
+          "saas"
+        ],
+        "sources": [
+          "QRG",
+          "G-START"
+        ]
+      },
+      {
+        "id": "ind_comparativos_saas",
+        "spec_ids": [
+          "SEO-99"
+        ],
+        "label": "Páginas “X vs Y” e “alternativas” com valor e viés declarado",
+        "applies_to": [
+          "saas"
+        ],
+        "sources": [
+          "QRG",
+          "G-SPAM"
+        ]
+      }
+    ],
+    "geo": [
+      {
+        "id": "ind_geo_relevancia",
+        "spec_ids": [
+          "GEO-16"
+        ],
+        "label": "Título e melhor parágrafo casam com as consultas-alvo",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "CK",
+          "VISH",
+          "SURVEY",
+          "WAN"
+        ]
+      },
+      {
+        "id": "ind_geo_especificidade",
+        "spec_ids": [
+          "GEO-18"
+        ],
+        "label": "Informação específica no texto: preço, especificações, evidência",
+        "applies_to": [
+          "ecommerce",
+          "local",
+          "docs"
+        ],
+        "sources": [
+          "VISH"
+        ]
+      },
+      {
+        "id": "ind_geo_evidencia",
+        "spec_ids": [
+          "GEO-19",
+          "GEO-20"
+        ],
+        "label": "Cobertura com dados e fatos consistentes e atuais",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "BING-AIPERF",
+          "BING-INDEX"
+        ]
+      }
+    ]
+  },
+  "owner_checklist": {
+    "seo": [
+      {
+        "id": "own_seo_indexacao",
+        "spec_ids": [
+          "SEO-100"
+        ],
+        "label": "Estado real de indexação e canonical escolhido pelo Google",
+        "how": "Search Console → Indexação → Páginas (motivos de “Não indexada”); Inspeção de URL nas páginas-chave (canonical escolhido pelo Google); Bing Webmaster Tools → URL Inspection.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-PIR",
+          "G-RECRAWL"
+        ]
+      },
+      {
+        "id": "own_seo_logs_googlebot",
+        "spec_ids": [
+          "SEO-101"
+        ],
+        "label": "Acesso real do Googlebot e recorrência de erros",
+        "how": "Search Console → Configurações → Estatísticas de rastreamento (respostas por código); logs do servidor ou do CDN filtrados por Googlebot verificado (DNS reverso e direto, ou faixas de IP oficiais).",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-VERIFY",
+          "G-RATE"
+        ]
+      },
+      {
+        "id": "own_seo_acoes_manuais",
+        "spec_ids": [
+          "SEO-88"
+        ],
+        "label": "Ações manuais e problemas de segurança",
+        "how": "Search Console → Segurança e ações manuais → Ações manuais e Problemas de segurança.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-SPAM"
+        ]
+      },
+      {
+        "id": "own_seo_remocoes",
+        "spec_ids": [
+          "SEO-26"
+        ],
+        "label": "Conteúdo removido sai de forma permanente",
+        "how": "Search Console → Indexação → Remoções: pedidos ativos expiram em cerca de 6 meses; confirmar que as URLs removidas respondem 404/410 ou têm noindex.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-REMOVE"
+        ]
+      },
+      {
+        "id": "own_seo_migracao",
+        "spec_ids": [
+          "SEO-25"
+        ],
+        "label": "Redirects de migração mantidos por pelo menos 1 ano",
+        "how": "Configuração de redirects do servidor ou CDN e histórico de mudanças de URL; Search Console → Configurações → Mudança de endereço, se houve troca de domínio.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-MOVE"
+        ]
+      },
+      {
+        "id": "own_seo_cwv_campo",
+        "spec_ids": [],
+        "label": "Core Web Vitals de campo por grupo de URLs",
+        "how": "Search Console → Experiência → Core Web Vitals (celular e desktop, grupos de URLs reprovados).",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-CWV"
+        ]
+      },
+      {
+        "id": "own_seo_perfil_empresa",
+        "spec_ids": [
+          "SEO-102"
+        ],
+        "label": "Perfil da Empresa completo e exato",
+        "how": "Perfil da Empresa no Google (business.google.com): endereço, horário, categoria e atributos iguais aos do site.",
+        "applies_to": [
+          "local"
+        ],
+        "sources": [
+          "G-LOCAL-GBP"
+        ]
+      },
+      {
+        "id": "own_seo_engajamento_bing",
+        "spec_ids": [
+          "SEO-103"
+        ],
+        "label": "Engajamento e tempo de carga no Bing",
+        "how": "Bing Webmaster Tools → Search Performance (cliques, CTR e páginas); o Bing não expõe as métricas de engajamento que diz usar.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "BING-HOW"
+        ]
+      }
+    ],
+    "geo": [
+      {
+        "id": "own_geo_controle_ia",
+        "spec_ids": [
+          "GEO-02"
+        ],
+        "label": "Controle de IA generativa do Search Console em “Include”",
+        "how": "Search Console → Configurações → controle “Search generative AI”: confirmar “Include” e a herança entre propriedade de domínio e de prefixo.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-SCCTL",
+          "G-GENCTL"
+        ]
+      },
+      {
+        "id": "own_geo_relatorio_google",
+        "spec_ids": [
+          "GEO-25"
+        ],
+        "label": "Relatório de desempenho em IA generativa do Google",
+        "how": "Search Console → Desempenho → Generative AI performance: cliques, impressões e CTR de AI Overviews e AI Mode por página, país e dispositivo.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "G-SCREP",
+          "G-AIOPT"
+        ]
+      },
+      {
+        "id": "own_geo_relatorio_bing",
+        "spec_ids": [
+          "GEO-26"
+        ],
+        "label": "AI Performance do Bing Webmaster Tools",
+        "how": "Bing Webmaster Tools → AI Performance: Total Citations, páginas citadas, grounding queries e, em preview, Intents, Topics e Citation Share.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "BING-AIPERF",
+          "BING-AIVIS"
+        ]
+      },
+      {
+        "id": "own_geo_firewall_fetchers",
+        "spec_ids": [
+          "GEO-12"
+        ],
+        "label": "Firewall libera fetchers pedidos por usuários",
+        "how": "Regras do WAF ou CDN para ChatGPT-User, Perplexity-User, Meta-ExternalFetcher, Amzn-User, Claude-Agent e Google-Agent, conferidas pelos IPs publicados; o robots.txt não controla esses agentes.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "OAI-BOTS",
+          "PPLX-BOTS",
+          "META",
+          "AMZ",
+          "ANT-AGENT",
+          "G-AGENT"
+        ]
+      },
+      {
+        "id": "own_geo_logs_ia",
+        "spec_ids": [
+          "GEO-27"
+        ],
+        "label": "Tráfego de crawlers de IA nos logs",
+        "how": "Logs do servidor ou do CDN filtrados por user-agent e faixas de IP publicadas (OpenAI searchbot.json, Perplexity perplexitybot.json e perplexity-user.json, Anthropic /.well-known/sail, Google user-triggered-agents.json).",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "OAI-BOTS",
+          "PPLX-BOTS",
+          "ANT-AGENT",
+          "G-AGENT"
+        ]
+      },
+      {
+        "id": "own_geo_cadastros",
+        "spec_ids": [
+          "GEO-21"
+        ],
+        "label": "Dados de produto e negócio nos cadastros oficiais",
+        "how": "Google Merchant Center → Produtos; Perfil da Empresa no Google; Bing Places for Business: preços, estoque, endereço e horário iguais aos do site.",
+        "applies_to": [
+          "ecommerce",
+          "local"
+        ],
+        "sources": [
+          "G-AIOPT",
+          "BING-AIPERF"
+        ]
+      },
+      {
+        "id": "own_geo_recuperabilidade",
+        "spec_ids": [
+          "GEO-24"
+        ],
+        "label": "O site aparece no que cada motor recupera",
+        "how": "Painel de prompts repetidos (reference/prompt-tracking.md): por motor, consultas-alvo com repetição, registrando se o site aparece entre as fontes.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "CK",
+          "CSEO",
+          "CITE"
+        ]
+      },
+      {
+        "id": "own_geo_mencoes",
+        "spec_ids": [
+          "GEO-22"
+        ],
+        "label": "Menções da marca em sites de terceiros",
+        "how": "Busca de menções da marca e ferramentas de terceiros que mostrem método e amostra; correlação com citação, sem causalidade provada.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "AH-BRAND",
+          "CHEN",
+          "CK"
+        ]
+      },
+      {
+        "id": "own_geo_conhecimento_modelo",
+        "spec_ids": [
+          "GEO-23"
+        ],
+        "label": "A marca é conhecida pelo modelo sem busca",
+        "how": "Perguntar sobre a marca a cada modelo com a busca desligada, repetindo várias vezes, porque a resposta muda a cada execução.",
+        "applies_to": [
+          "all"
+        ],
+        "sources": [
+          "CK",
+          "CHEN",
+          "SHARMA"
+        ]
+      }
+    ]
+  },
+  "popular": {
+    "name": "Práticas populares",
+    "checks": [
+      {
+        "id": "pop_llms_txt",
+        "spec_ids": [
+          "GEO-28"
+        ],
+        "label": "Arquivo /llms.txt",
+        "what": "Confere se /llms.txt existe e responde 200 com texto.",
+        "weight": 1,
+        "why_not_scored": "O Google diz que o llms.txt não ajuda nem prejudica, a Ahrefs viu 97% desses arquivos sem nenhuma requisição em 137 mil domínios e a SE Ranking não achou efeito em cerca de 300 mil domínios.",
+        "sources": [
+          "G-AIOPT",
+          "AH-LLMS",
+          "SER-LLMS"
+        ]
+      },
+      {
+        "id": "pop_markdown_ia",
+        "spec_ids": [
+          "GEO-37"
+        ],
+        "label": "Versões em Markdown ou arquivos “para IA”",
+        "what": "Procura llms-full.txt, páginas .md, perfis JSON ou outros endpoints publicados para IA.",
+        "weight": 1,
+        "why_not_scored": "O Google diz que não é preciso criar arquivos de texto para IA nem versões em Markdown, e nenhuma outra operadora diz usar esses arquivos.",
+        "sources": [
+          "G-AIOPT"
+        ]
+      },
+      {
+        "id": "pop_faq_howto_schema",
+        "spec_ids": [
+          "SEO-119"
+        ],
+        "label": "Markup FAQPage ou HowTo",
+        "what": "Procura FAQPage, HowTo e outros tipos de resultado rico já encerrados nos dados estruturados.",
+        "weight": 1,
+        "why_not_scored": "O Google encerrou o resultado rico de FAQ em 2026-05-07 e o de HowTo em 2023-09-13, então o markup não gera mais esse destaque.",
+        "sources": [
+          "G-SDPOL"
+        ]
+      },
+      {
+        "id": "pop_formatacao_respostas",
+        "spec_ids": [
+          "GEO-30"
+        ],
+        "label": "Blocos de FAQ, listas, tabelas ou caixa de resumo",
+        "what": "Confere se as páginas-chave usam perguntas e respostas, listas, tabelas ou um resumo no topo.",
+        "weight": 1,
+        "why_not_scored": "Dentro do mesmo site, a formatação não mostrou efeito na citação por IA, e edições só de formato tiveram “pouco impacto” em teste controlado.",
+        "sources": [
+          "CK",
+          "VISH",
+          "CITE"
+        ]
+      },
+      {
+        "id": "pop_blocos_curtos",
+        "spec_ids": [
+          "SEO-124"
+        ],
+        "label": "Texto quebrado em blocos ou passagens curtas",
+        "what": "Confere se o texto principal é dividido em parágrafos ou seções muito curtas de propósito.",
+        "weight": 1,
+        "why_not_scored": "O Google diz que não há exigência de quebrar o conteúdo em pedaços pequenos; a organização natural do texto basta.",
+        "sources": [
+          "G-AIOPT"
+        ]
+      },
+      {
+        "id": "pop_estatisticas_citacoes",
+        "spec_ids": [
+          "GEO-31"
+        ],
+        "label": "Estatísticas, citações e fontes acrescentadas para IA",
+        "what": "Conta números, citações entre aspas e fontes nomeadas nas páginas-chave.",
+        "weight": 1,
+        "why_not_scored": "O ganho de 41% veio de um teste com as fontes já no contexto; em testes maiores, só 3 de 54 casos foram significativos e estatísticas pioraram o ranking em 19 de 24.",
+        "sources": [
+          "AGG",
+          "CSEO",
+          "EGEO",
+          "SAGEO"
+        ]
+      },
+      {
+        "id": "pop_schema_ia",
+        "spec_ids": [
+          "GEO-29",
+          "SEO-118"
+        ],
+        "label": "Schema.org extenso para ranking ou citação por IA",
+        "what": "Confere se há tipos e propriedades além do que algum resultado rico do Google pede (por exemplo knowsAbout, grafos extensos).",
+        "weight": 1,
+        "why_not_scored": "O Google diz que não existe markup especial para IA, e um estudo antes e depois em 1.885 páginas não achou aumento de citação; dados estruturados só dão elegibilidade a resultado rico.",
+        "sources": [
+          "G-AIOPT",
+          "AH-SCHEMA",
+          "G-SDPOL"
+        ]
+      },
+      {
+        "id": "pop_meta_keywords",
+        "spec_ids": [
+          "SEO-104"
+        ],
+        "label": "Meta keywords",
+        "what": "Procura <meta name=\"keywords\"> nas páginas amostradas.",
+        "weight": 1,
+        "why_not_scored": "O guia de SEO do Google diz que o Google não usa a meta keywords.",
+        "sources": [
+          "G-START"
+        ]
+      },
+      {
+        "id": "pop_comprimento_title_description",
+        "spec_ids": [
+          "SEO-106"
+        ],
+        "label": "Título e descrição no “tamanho ideal” (60 e 155 caracteres)",
+        "what": "Mede quantos títulos e descrições ficam dentro de 60 e 155 caracteres.",
+        "weight": 1,
+        "why_not_scored": "O Google diz que não há limite para a meta description e pede só que o título seja descritivo e conciso; o recorte na tela varia com o dispositivo.",
+        "sources": [
+          "G-SNIP",
+          "G-TITLE"
+        ]
+      },
+      {
+        "id": "pop_h1_unico_ordem",
+        "spec_ids": [
+          "SEO-108"
+        ],
+        "label": "Um único H1 e headings em ordem",
+        "what": "Conta H1 por página e saltos de nível (H2 para H4).",
+        "weight": 1,
+        "why_not_scored": "O guia de SEO do Google diz que a quantidade e a ordem dos headings não importam para a busca; o que conta é haver um título principal claro.",
+        "sources": [
+          "G-START",
+          "G-TITLE"
+        ]
+      },
+      {
+        "id": "pop_contagem_palavras",
+        "spec_ids": [
+          "SEO-105",
+          "GEO-32"
+        ],
+        "label": "Mínimo de palavras por página",
+        "what": "Conta as palavras do texto principal das páginas de conteúdo e compara com o mínimo de 300 que ferramentas populares pedem.",
+        "weight": 1,
+        "why_not_scored": "O Google e as diretrizes de avaliadores não definem tamanho mínimo, e nos estudos de citação por IA o texto mais longo não teve efeito dentro do site.",
+        "sources": [
+          "G-AIOPT",
+          "QRG",
+          "G-EC-REV",
+          "CK"
+        ]
+      },
+      {
+        "id": "pop_sitemap_priority",
+        "spec_ids": [
+          "SEO-109"
+        ],
+        "label": "priority e changefreq no sitemap",
+        "what": "Confere se o sitemap preenche <priority> e <changefreq>.",
+        "weight": 1,
+        "why_not_scored": "Google e Bing ignoram priority e changefreq, e o ping de sitemap foi desativado em 2023.",
+        "sources": [
+          "G-SMB",
+          "G-LMOD"
+        ]
+      },
+      {
+        "id": "pop_sitemap_sempre",
+        "spec_ids": [
+          "SEO-110"
+        ],
+        "label": "Sitemap em qualquer site",
+        "what": "Confere se há sitemap mesmo quando o site é pequeno e bem linkado.",
+        "weight": 1,
+        "why_not_scored": "O Google diz que site com cerca de 500 páginas ou menos e bem linkado pode dispensar o sitemap, que é só uma dica; quando o site precisa, o check de sitemap do SEO cobre.",
+        "sources": [
+          "G-SMO"
+        ]
+      },
+      {
+        "id": "pop_canonical_toda_pagina",
+        "spec_ids": [
+          "SEO-113"
+        ],
+        "label": "Canonical em todas as páginas",
+        "what": "Conta as páginas amostradas com rel=canonical.",
+        "weight": 1,
+        "why_not_scored": "O Google diz que nenhum dos métodos de canonical é obrigatório; quando existe, o check de canonical do SEO confere se está certo.",
+        "sources": [
+          "G-CANON"
+        ]
+      },
+      {
+        "id": "pop_rel_next_prev",
+        "spec_ids": [
+          "SEO-111"
+        ],
+        "label": "rel=next e rel=prev na paginação",
+        "what": "Procura <link rel=\"next\"> e <link rel=\"prev\"> nas páginas paginadas.",
+        "weight": 1,
+        "why_not_scored": "O Google não usa mais rel=next e rel=prev; a paginação precisa de links <a href> e URL própria por página.",
+        "sources": [
+          "G-PAG"
+        ]
+      },
+      {
+        "id": "pop_meta_geo",
+        "spec_ids": [
+          "SEO-114"
+        ],
+        "label": "Meta tags geográficas",
+        "what": "Procura geo.region, geo.placename, ICBM e afins.",
+        "weight": 1,
+        "why_not_scored": "O Google diz que ignora meta tags de localização e detecta idioma e região pelo conteúdo e pelo hreflang.",
+        "sources": [
+          "G-MULTI"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,334 @@
+{
+ "schema": 3,
+ "site": {
+  "name": "Estúdio Aurora",
+  "url": "https://exemplo.com.br/",
+  "audited_at": "2026-12-18",
+  "language": "pt-BR",
+  "profile": {
+   "type": "portfolio",
+   "ymyl": false,
+   "multilingual": true,
+   "notes": "Portfólio de um estúdio de design com versões em português e inglês."
+  },
+  "scope": "sitemap com 14 URLs; 8 analisadas (home, sobre, 4 projetos, contato, /en)",
+  "summary": "O site é rastreável e indexável no Google: todas as páginas da amostra respondem 200 e o conteúdo está no HTML servido. O bloqueio está no GEO: o robots.txt proíbe o OAI-SearchBot, então o ChatGPT não consegue buscar nem citar as páginas. Faltam também os retornos de hreflang entre as versões em português e inglês."
+ },
+ "modes": [
+  "seo",
+  "geo"
+ ],
+ "checks": {
+  "seo_status_http": {
+   "result": "pass",
+   "score": 1,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/",
+     "observed": "200 direto, sem redirecionamento; 8 de 8 URLs com 200"
+    }
+   ],
+   "note": "Todas as URLs da amostra respondem 200."
+  },
+  "seo_robots": {
+   "result": "pass",
+   "score": 1,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/robots.txt",
+     "observed": "User-agent: * / Allow: / ; Googlebot e Bingbot liberados"
+    }
+   ],
+   "note": "Nenhuma página importante bloqueada."
+  },
+  "seo_canonical": {
+   "result": "partial",
+   "score": 0.5,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/projetos/casa-azul",
+     "observed": "canonical aponta para https://exemplo.com.br/projetos (página de listagem)"
+    },
+    {
+     "url": "https://exemplo.com.br/",
+     "observed": "canonical autorreferente"
+    }
+   ],
+   "note": "4 de 8 páginas apontam o canonical para a listagem de projetos."
+  },
+  "seo_hreflang": {
+   "result": "fail",
+   "score": 0,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/en/",
+     "observed": "hreflang pt-BR presente em /, mas /en/ não declara retorno para /"
+    }
+   ],
+   "note": "As anotações não são recíprocas, então o Google pode ignorá-las."
+  },
+  "seo_title": {
+   "result": "pass",
+   "score": 1,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/",
+     "observed": "<title>Estúdio Aurora — design de interiores em Recife</title>; 8 títulos únicos"
+    }
+   ],
+   "note": "Títulos únicos e descritivos."
+  },
+  "seo_snippet": {
+   "result": "pass",
+   "score": 1,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/",
+     "observed": "sem nosnippet, max-snippet ou data-nosnippet"
+    }
+   ],
+   "note": "Elegível a snippet."
+  },
+  "seo_sd_article": {
+   "result": "na",
+   "score": null,
+   "evidence": [],
+   "note": "Não se aplica a portfólio: o site não publica posts."
+  },
+  "seo_html_bruto": {
+   "result": "pass",
+   "score": 1,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/",
+     "observed": "612 palavras no HTML servido; H1 e descrições dos projetos presentes sem JavaScript"
+    }
+   ],
+   "note": "Conteúdo completo no HTML."
+  },
+  "seo_links": {
+   "result": "unverifiable",
+   "score": null,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/",
+     "observed": "menu renderizado por JavaScript; a coleta sem navegador não viu os links"
+    }
+   ],
+   "note": "Não foi possível confirmar sem executar JavaScript."
+  },
+  "geo_oai_searchbot": {
+   "result": "fail",
+   "score": 0,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/robots.txt",
+     "observed": "User-agent: OAI-SearchBot / Disallow: /"
+    }
+   ],
+   "note": "O ChatGPT Search não pode buscar nenhuma página."
+  },
+  "geo_claude_search": {
+   "result": "pass",
+   "score": 1,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/robots.txt",
+     "observed": "Claude-SearchBot sem regra específica; cai no * que libera tudo"
+    }
+   ],
+   "note": "Liberado."
+  },
+  "geo_sem_js": {
+   "result": "partial",
+   "score": 0.5,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/projetos/casa-azul",
+     "observed": "ficha técnica do projeto (área, ano, cidade) só aparece após JavaScript"
+    }
+   ],
+   "note": "Os fatos dos projetos dependem de JavaScript."
+  },
+  "geo_dados_visiveis": {
+   "result": "unverifiable",
+   "score": null,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/",
+     "observed": "sem JSON-LD nas páginas da amostra; nada a comparar"
+    }
+   ],
+   "note": "Sem dados estruturados para conferir."
+  }
+ },
+ "indicators": {
+  "ind_conteudo_util": {
+   "signal": "moderado",
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/projetos/casa-azul",
+     "quote": "Reforma de 120 m² em Boa Viagem, concluída em 2025, com marcenaria sob medida."
+    }
+   ],
+   "note": "Os projetos têm fatos concretos, mas a home é genérica."
+  },
+  "ind_respostas_diretas": {
+   "signal": "fraco",
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/sobre",
+     "quote": "Acreditamos que cada espaço conta uma história."
+    }
+   ],
+   "note": "As seções abrem com frases de efeito em vez de responder quem, o quê e onde."
+  }
+ },
+ "popular": {
+  "pop_llms_txt": {
+   "result": "fail",
+   "score": 0,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/llms.txt",
+     "observed": "404"
+    }
+   ],
+   "note": "Não existe."
+  },
+  "pop_faq_schema": {
+   "result": "pass",
+   "score": 1,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/contato",
+     "observed": "JSON-LD FAQPage com 4 perguntas"
+    }
+   ],
+   "note": "Existe na página de contato."
+  },
+  "pop_howto": {
+   "result": "partial",
+   "score": 0.5,
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/blog/como-escolher-piso",
+     "observed": "HowTo sem os passos (step) preenchidos"
+    }
+   ],
+   "note": "Marcação incompleta."
+  }
+ },
+ "actions": [
+  {
+   "id": "a1",
+   "mode": "geo",
+   "title": "Liberar o OAI-SearchBot no robots.txt",
+   "check_ids": [
+    "geo_oai_searchbot"
+   ],
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/robots.txt",
+     "observed": "User-agent: OAI-SearchBot / Disallow: /"
+    }
+   ],
+   "why": "Sem acesso, o ChatGPT Search não busca nem cita as páginas; a OpenAI usa esse robô só para busca, não para treino.",
+   "sources": [
+    "OAI-BOTS"
+   ],
+   "expected_outcome": "robots.txt permite OAI-SearchBot em todo o site.",
+   "effort": "baixo",
+   "priority": "agora",
+   "verify_how": "curl -s https://exemplo.com.br/robots.txt | grep -A2 OAI-SearchBot → sem Disallow: /"
+  },
+  {
+   "id": "a2",
+   "mode": "seo",
+   "title": "Corrigir o canonical das páginas de projeto",
+   "check_ids": [
+    "seo_canonical"
+   ],
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/projetos/casa-azul",
+     "observed": "canonical aponta para /projetos"
+    }
+   ],
+   "why": "Um canonical para a listagem pede ao Google que não indexe a página do projeto.",
+   "sources": [
+    "G-CANON"
+   ],
+   "expected_outcome": "Cada página de projeto tem canonical para a própria URL.",
+   "effort": "baixo",
+   "priority": "agora",
+   "verify_how": "curl -s https://exemplo.com.br/projetos/casa-azul | grep -o '<link rel=\"canonical\"[^>]*>' → href igual à URL da página"
+  },
+  {
+   "id": "a3",
+   "mode": "seo",
+   "title": "Tornar o hreflang recíproco",
+   "check_ids": [
+    "seo_hreflang"
+   ],
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/en/",
+     "observed": "/en/ sem hreflang de volta para /"
+    }
+   ],
+   "why": "O Google ignora anotações hreflang sem retorno.",
+   "sources": [
+    "G-HREF"
+   ],
+   "expected_outcome": "/ e /en/ se apontam mutuamente, com x-default.",
+   "effort": "medio",
+   "priority": "agora",
+   "verify_how": "curl -s https://exemplo.com.br/en/ | grep hreflang → linhas para pt-BR, en e x-default"
+  },
+  {
+   "id": "a4",
+   "mode": "geo",
+   "title": "Levar a ficha técnica dos projetos para o HTML servido",
+   "check_ids": [
+    "geo_sem_js"
+   ],
+   "evidence": [
+    {
+     "url": "https://exemplo.com.br/projetos/casa-azul",
+     "observed": "área, ano e cidade só após JavaScript"
+    }
+   ],
+   "why": "Robôs de IA em geral não executam JavaScript e não veem esses fatos.",
+   "sources": [
+    "VERCEL"
+   ],
+   "expected_outcome": "Área, ano e cidade aparecem no HTML sem JavaScript.",
+   "effort": "medio",
+   "priority": "depois",
+   "verify_how": "curl -s https://exemplo.com.br/projetos/casa-azul | grep -i 'm²' → encontra a área"
+  }
+ ],
+ "strengths": [
+  {
+   "title": "Conteúdo inteiro no HTML",
+   "detail": "612 palavras e o H1 chegam sem JavaScript na home.",
+   "check_ids": [
+    "seo_html_bruto"
+   ]
+  },
+  {
+   "title": "Títulos únicos",
+   "detail": "Os 8 títulos da amostra são únicos e citam a cidade.",
+   "check_ids": [
+    "seo_title"
+   ]
+  }
+ ],
+ "methodology": {
+  "notes": [
+   "Amostra estratificada de 8 URLs a partir do sitemap.",
+   "Coleta sem navegador: links de menus em JavaScript ficam não verificáveis."
+  ]
+ }
+}

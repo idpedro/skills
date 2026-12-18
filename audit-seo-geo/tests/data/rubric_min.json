@@ -1,0 +1,41 @@
+{
+  "version": "3.0-min",
+  "scale": {"max": 100, "bands": [[0,49,"ruim"],[50,89,"precisa melhorar"],[90,100,"bom"]], "provisional_coverage": 0.7, "exclusion_cap": 49},
+  "site_types": ["blog","ecommerce","local","docs","portfolio","news","saas","institucional"],
+  "sources": {"G-TECH": {}, "G-HTTP": {}, "G-TITLE": {}, "OAI-BOTS": {}, "G-AIOPT": {}},
+  "modes": {
+    "seo": {"name": "SEO", "categories": [
+      {"id": "seo_acesso", "name": "Acesso e indexação", "weight": 30, "description": "Rastreio e indexação.", "checks": [
+        {"id": "seo_status_http", "spec_ids": ["SEO-01","SEO-02"], "label": "Status HTTP da home", "what": "Home responde 200 com no máximo um redirecionamento.",
+         "kind": "scored", "tier": "core", "exclusion": true, "weight": 10, "applies_to": ["all"], "detection": "script", "sources": ["G-TECH","G-HTTP"]},
+        {"id": "seo_robots_blocks", "spec_ids": ["SEO-05"], "label": "robots.txt não bloqueia páginas úteis", "what": "Nenhuma regra Disallow cobre URLs indexáveis.",
+         "kind": "scored", "tier": "core", "exclusion": false, "weight": 6, "applies_to": ["all"], "detection": "script", "sources": ["G-TECH"]}
+      ]},
+      {"id": "seo_conteudo", "name": "Conteúdo e metadados", "weight": 20, "description": "Títulos e dados estruturados.", "checks": [
+        {"id": "seo_title", "spec_ids": ["SEO-20"], "label": "Título único por página", "what": "Cada página tem um title próprio.",
+         "kind": "scored", "tier": "core", "exclusion": false, "weight": 6, "applies_to": ["all"], "detection": "script", "sources": ["G-TITLE"]},
+        {"id": "seo_product_schema", "spec_ids": ["SEO-70"], "label": "Product schema em páginas de produto", "what": "JSON-LD Product válido.",
+         "kind": "scored", "tier": "conditional", "exclusion": false, "weight": 2, "applies_to": ["ecommerce"], "detection": "script", "sources": ["G-TECH"]}
+      ]}
+    ]},
+    "geo": {"name": "GEO", "inherits": ["seo_status_http"], "categories": [
+      {"id": "geo_acesso_ia", "name": "Acesso para IA", "weight": 100, "description": "Crawlers de IA.", "checks": [
+        {"id": "seo_status_http", "kind": "inherited"},
+        {"id": "geo_ai_bots", "spec_ids": ["GEO-01"], "label": "Crawlers de IA liberados", "what": "robots.txt não bloqueia GPTBot, OAI-SearchBot.",
+         "kind": "scored", "tier": "core", "exclusion": false, "weight": 7, "applies_to": ["all"], "detection": "script", "sources": ["OAI-BOTS"]}
+      ]}
+    ]}
+  },
+  "indicators": {
+    "seo": [{"id": "ind_conteudo_util", "spec_ids": ["SEO-60"], "label": "Conteúdo útil e original", "applies_to": ["all"], "sources": ["G-TITLE"]}],
+    "geo": [{"id": "ind_citabilidade", "spec_ids": ["GEO-10"], "label": "Trechos citáveis", "applies_to": ["all"], "sources": ["G-AIOPT"]}]
+  },
+  "owner_checklist": {
+    "seo": [{"id": "own_gsc_cobertura", "spec_ids": ["SEO-100"], "label": "Cobertura no Search Console", "how": "Search Console, Páginas.", "sources": []}],
+    "geo": [{"id": "own_bing_webmaster", "spec_ids": ["GEO-30"], "label": "Bing Webmaster Tools verificado", "how": "Bing Webmaster Tools, Sites.", "sources": []}]
+  },
+  "popular": {"name": "Práticas populares", "checks": [
+    {"id": "pop_llms_txt", "mode": "geo", "spec_ids": ["GEO-28"], "label": "llms.txt", "what": "Existe /llms.txt.", "weight": 1, "why_not_scored": "Nenhum provedor de IA documenta o uso do arquivo.", "sources": ["G-AIOPT"]},
+    {"id": "pop_meta_keywords", "mode": "seo", "spec_ids": ["SEO-90"], "label": "meta keywords", "what": "Existe meta keywords.", "weight": 1, "why_not_scored": "O Google ignora a meta keywords.", "sources": ["G-TECH"]}
+  ]}
+}
