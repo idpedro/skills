@@ -47,7 +47,7 @@ Spec B.2: a page outside the engine's index, blocked or unrenderable is not cite
 | SEO-75, 76, 78 | `seo_cloaking`, `seo_stuffing`, `seo_escala` |
 
 - **Mode `both`:** reuse the SEO result; judge nothing twice.
-- **Mode `geo` alone:** judge exactly these checks with their anchors in `seo.md` (read only those blocks), then continue here.
+- **Mode `geo` alone:** read the "Judging a check" section of `seo.md`, then judge exactly these checks with their anchors: `seo_datas`, `seo_cloaking`, `seo_stuffing` and `seo_escala` are in `seo-checks-page.md`, the rest in `seo-checks-crawl.md`. Read only those blocks (each starts with the bold check id), then continue here.
 - **SEO-09** is the one B.2 gate scored on the GEO side: `geo_google_ia` reads the same snippet directives as AI-input controls, so inheriting `seo_diretivas_restritivas` too would count `nosnippet` twice.
 - **SEO-60–67, 72, 74** (content quality) are SEO indicators with no score. They do not change the GEO score; run mode `both` to see them.
 

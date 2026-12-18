@@ -248,8 +248,13 @@ class Issues:
         self.errors: list[dict] = []
         self.warnings: list[dict] = []
 
-    def err(self, rule, path, msg, fix):
-        self.errors.append({"rule": rule, "path": path, "message": msg, "fix": fix})
+    def err(self, rule, path, msg, fix, pending=False):
+        """`pending` marks work not done yet (a null result, a missing action), not a wrong value.
+        verify_report.py treats it as an error; fill_report.py reports it apart and exits 0."""
+        e = {"rule": rule, "path": path, "message": msg, "fix": fix}
+        if pending:
+            e["pending"] = True
+        self.errors.append(e)
 
     def warn(self, rule, path, msg, fix=""):
         self.warnings.append({"rule": rule, "path": path, "message": msg, "fix": fix})
@@ -282,8 +287,69 @@ def _section(report: dict, name: str) -> dict:
 
 
 def rubric_hint(d: dict) -> dict:
-    """The read-only `_rubric` hint scaffold writes on each check."""
-    return {"weight": d.get("weight"), "exclusion": bool(d.get("exclusion")), "category": d.get("_category")}
+    """The read-only `_rubric` hint scaffold writes on each check: weight, exclusion, category and the
+    rubric's source keys for the check (cite them in an action's `sources`)."""
+    return {"weight": d.get("weight"), "exclusion": bool(d.get("exclusion")), "category": d.get("_category"),
+            "sources": list(d.get("sources") or [])}
+
+
+def popular_hint(d: dict) -> dict:
+    return {"weight": d.get("weight"), "sources": list(d.get("sources") or [])}
+
+
+def owner_hint(d: dict) -> dict:
+    """Owner items carry the rubric's label and the `how` path the owner should open."""
+    return {"label": d.get("label", ""), "how": d.get("how", "")}
+
+
+def rubric_sources_by_id(rubric: dict) -> dict[str, list[str]]:
+    """id -> source keys for every check, popular item, indicator and owner item in the rubric."""
+    out: dict[str, list[str]] = {}
+    for cid, d in seo_check_defs(rubric).items():
+        out[cid] = list(d.get("sources") or [])
+    for p in rubric.get("popular", {}).get("checks", []):
+        out[p["id"]] = list(p.get("sources") or [])
+    for sec in ("indicators", "owner_checklist"):
+        for items in (rubric.get(sec) or {}).values():
+            for i in items:
+                out[i["id"]] = list(i.get("sources") or [])
+    return out
+
+
+def mode_source_keys(rubric: dict, mode: str) -> list[str]:
+    """Source keys the rubric cites for one mode (its checks, inherited gates, indicators, owner and popular items)."""
+    by_id = rubric_sources_by_id(rubric)
+    ids = [c["id"] for cat in rubric["modes"][mode]["categories"] for c in cat["checks"]]
+    ids += inherited_ids(rubric, mode)
+    ids += [i["id"] for sec in ("indicators", "owner_checklist") for i in (rubric.get(sec) or {}).get(mode, [])]
+    ids += [p["id"] for p in rubric.get("popular", {}).get("checks", []) if popular_mode(p) in (mode, None)]
+    keys: list[str] = []
+    for i in ids:
+        for k in by_id.get(i, []):
+            if k not in keys:
+                keys.append(k)
+    return keys
+
+
+def suggest_sources(rubric: dict, check_ids, mode, valid: set[str], bad: str, n: int = 10) -> list[str]:
+    """Up to n valid source keys for an action: the rubric's keys for its checks, then near matches of
+    the bad key, then keys of the action's mode."""
+    by_id = rubric_sources_by_id(rubric)
+    out: list[str] = []
+
+    def add(keys):
+        for k in keys:
+            if k in valid and k not in out and len(out) < n:
+                out.append(k)
+
+    for cid in check_ids or []:
+        add(by_id.get(cid, []))
+    import difflib
+    add(difflib.get_close_matches(bad, sorted(valid), n=3, cutoff=0.5))
+    for m in ([mode] if mode in MODES else list(MODES)):
+        if m in rubric.get("modes", {}):
+            add(mode_source_keys(rubric, m))
+    return out
 
 
 def _check_hint(iss: Issues, cid: str, entry, d: dict | None) -> None:
@@ -295,6 +361,20 @@ def _check_hint(iss: Issues, cid: str, entry, d: dict | None) -> None:
     if diff:
         iss.warn(1, f"checks.{cid}._rubric", f"hint disagrees with the rubric on {', '.join(diff)} (rubric: "
                  + ", ".join(f"{k}={want[k]!r}" for k in diff) + ")", "ignore it, or re-run scaffold_report.py to refresh hints")
+
+
+def _action_modes(cids, defs: dict, pop_defs: dict, geo_inherited) -> set[str]:
+    """Modes whose score an action's check_ids touch. An inherited gate counts for SEO and GEO."""
+    out: set[str] = set()
+    for cid in cids:
+        if cid in geo_inherited:
+            out |= set(MODES)
+        elif cid in defs:
+            out.add(defs[cid]["_mode"])
+        elif cid in pop_defs:
+            pm = popular_mode(pop_defs[cid])
+            out |= {pm} if pm else set(MODES)
+    return out
 
 
 def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issues:
@@ -362,6 +442,9 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
             iss.err(1, base, "entry must be an object", "use {result, score, evidence, note}")
             return
         result, score = c.get("result"), c.get("score")
+        if result is None:
+            iss.err(1, f"{base}.result", "not judged yet (result is null)", f"use one of {sorted(RESULTS)}", pending=True)
+            return
         if result not in RESULTS:
             iss.err(1, f"{base}.result", f"invalid result {result!r}", f"use one of {sorted(RESULTS)}")
             return
@@ -375,8 +458,10 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
             return
         if d and section == "checks" and (d.get("applies_to") or d.get("applies_when")) and not applicable(d, profile) and result != "na":
             iss.err(4, f"{base}.result", f"applies_to {d['applies_to']} excludes profile type {profile.get('type')!r}, result is {result}", 'set result "na", score null, and a note naming the profile')
-        if d and section == "checks" and d.get("kind") != "info" and applicable(d, profile) and result == "na":
-            iss.warn(4, f"{base}.result", "applicable check marked na", "confirm the profile; use unverifiable if the probe could not run")
+        if (d and section == "checks" and d.get("kind") != "info" and applicable(d, profile) and result == "na"
+                and not str(c.get("note") or "").strip()):
+            iss.warn(4, f"{base}.result", "applicable check marked na without a note",
+                     "say in note why it does not apply to this site, or use unverifiable if the probe could not run")
 
     for cid in required:
         if cid in checks:
@@ -386,6 +471,12 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
         if pid in popular:
             check_scored("popular", pid, popular[pid], None)
 
+    for oid in own_defs:
+        o = owner.get(oid)
+        if isinstance(o, dict) and not str(o.get("note") or "").strip():
+            iss.warn(1, f"owner_checklist.{oid}.note", "empty note",
+                     "tell the owner what to open (the `how` path in the item's _rubric hint) and what to look for")
+
     # Rule 5: indicators
     for iid, ind in indicators.items():
         if not isinstance(ind, dict):
@@ -393,7 +484,9 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
             continue
         if "score" in ind or "result" in ind:
             iss.err(5, f"indicators.{iid}", "indicators carry a signal, never a score or result", "delete score/result and keep signal")
-        if ind.get("signal") not in SIGNALS:
+        if ind.get("signal") is None:
+            iss.err(5, f"indicators.{iid}.signal", "not judged yet (signal is null)", f"use one of {sorted(SIGNALS)}", pending=True)
+        elif ind.get("signal") not in SIGNALS:
             iss.err(5, f"indicators.{iid}.signal", f"invalid signal {ind.get('signal')!r}", f"use one of {sorted(SIGNALS)}")
         elif ind["signal"] != "nao_avaliado" and not any(isinstance(e, dict) and str(e.get("quote", "")).strip() for e in ind.get("evidence") or []):
             iss.err(5, f"indicators.{iid}.evidence", "a judged signal needs a quoted evidence item", 'add {"url": "...", "quote": "<exact text>"}')
@@ -427,13 +520,25 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
         elif sources is not None:
             for s in srcs:
                 if s not in sources:
-                    iss.err(7, f"{p}.sources", f"unknown source key {s!r}", "use a key from reference/sources.json")
+                    tips = suggest_sources(rubric, a.get("check_ids") if isinstance(a.get("check_ids"), list) else [],
+                                           a.get("mode"), sources, str(s))
+                    iss.err(7, f"{p}.sources", f"unknown source key {s!r}",
+                            ("valid keys for this action: " + ", ".join(tips) + ". " if tips else "")
+                            + "All keys: python3 scripts/fill_report.py --list-sources [--mode seo|geo]")
         cids = a.get("check_ids")
         if not cids or not isinstance(cids, list):
             iss.err(7, f"{p}.check_ids", "empty", "list the failing check ids this action fixes")
             cids = []
-        if a.get("mode") not in modes:
-            iss.err(10, f"{p}.mode", f"action mode {a.get('mode')!r} not in report modes {modes}", "remove the action or add the mode")
+        if a.get("mode") == "both":
+            spans = _action_modes(cids, defs, pop_defs, inherited_ids(rubric, "geo") if "geo" in modes else [])
+            if set(modes) != set(MODES):
+                iss.err(10, f"{p}.mode", f"action mode 'both' in a report with modes {modes}", f'use "{modes[0]}"')
+            elif not set(MODES) <= spans:
+                iss.err(10, f"{p}.mode", "mode 'both' needs check_ids from both modes, or an inherited GEO gate (a seo_ id GEO inherits)",
+                        "use seo or geo: the mode whose checks this action fixes")
+        elif a.get("mode") not in modes:
+            iss.err(10, f"{p}.mode", f"action mode {a.get('mode')!r} not in report modes {modes}",
+                    'use one of the report modes ("both" only for an action whose check_ids span SEO and GEO)')
         for cid in cids:
             referenced.add(cid)
             if cid not in checks and cid not in popular:
@@ -452,7 +557,8 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
     for cid, res in fail_partial.items():
         d = defs.get(cid)
         if d and cid in checks and d.get("weight", 0) >= 8 and cid not in referenced:
-            iss.err(6, f"checks.{cid}", f"{res} check with weight {d['weight']} has no action", f'add an action whose check_ids contains "{cid}"')
+            iss.err(6, f"checks.{cid}", f"{res} check with weight {d['weight']} has no action", f'add an action whose check_ids contains "{cid}"',
+                    pending=True)
 
     # Rule 9: diacritics
     lang = str((report.get("site") or {}).get("language", ""))

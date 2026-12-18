@@ -420,7 +420,7 @@ def handoff_prompt(report: dict, model: dict, sources: dict) -> str:
     if not actions:
         lines.append(t["none"])
     for n, a in enumerate(actions, 1):
-        mode = model["modes"].get(a.get("mode"), {}).get("name", str(a.get("mode") or "").upper())
+        mode = action_mode_name(a, model) or str(a.get("mode") or "").upper()
         lines += ["", t["head"].format(n=n, title=a.get("title", ""), mode=mode,
                                        priority=a.get("priority") or "depois",
                                        effort=EFFORT_LABEL.get(a.get("effort"), a.get("effort") or "—"))]
@@ -613,13 +613,20 @@ def check_label(model: dict, cid: str) -> str:
     return (model["defs"].get(cid) or {}).get("label", cid)
 
 
+def action_mode_name(a: dict, model: dict) -> str:
+    """Display name of an action's mode; "both" (an action whose checks span SEO and GEO) reads "SEO + GEO"."""
+    if a.get("mode") == "both":
+        return " + ".join(model["modes"][m]["name"] for m in model["modes_selected"]) or "SEO + GEO"
+    return model["modes"].get(a.get("mode"), {}).get("name", "")
+
+
 def render_action(a: dict, n: int, model: dict, sources: dict, compact: bool = False) -> str:
-    mode = model["modes"].get(a.get("mode"), {})
+    mode_name = action_mode_name(a, model)
     effort = EFFORT_LABEL.get(a.get("effort"), a.get("effort") or "—")
     out = [f'<article class="action{" action-compact" if compact else ""}" id="acao-{esc(slug(a.get("id") or n))}">']
     out.append(f'<div class="action-top"><span class="action-n" aria-hidden="true">{n:02d}</span><ul class="tags">')
-    if mode:
-        out.append(f'<li class="tag tag-mode">{esc(mode["name"])}</li>')
+    if mode_name:
+        out.append(f'<li class="tag tag-mode">{esc(mode_name)}</li>')
     out.append(f'<li class="tag">impacto {esc(action_impact(a, model))}</li><li class="tag">esforço {esc(effort)}</li></ul></div>')
     out.append(f'<h3 class="action-title">{rich(a.get("title", ""))}</h3>')
     checks = []

@@ -366,6 +366,30 @@ class HandoffPrompt(unittest.TestCase):
         self.assertRegex(html, r'<button[^>]*data-copy="handoff-prompt"')
 
 
+class BothModeAction(unittest.TestCase):
+    def rep(self):
+        rep = report()
+        a1 = next(a for a in rep["actions"] if a["id"] == "a1")
+        a1.update(mode="both", check_ids=["geo_oai_searchbot", "seo_canonical"])
+        return rep
+
+    def test_html_shows_it_once_labelled_for_both_modes(self):
+        rep = self.rep()
+        with tempfile.TemporaryDirectory() as t:
+            _, html, _ = render(rep, Path(t))
+        title = R.esc(rep["actions"][0]["title"])
+        self.assertEqual(html.count(f'id="acao-a1"'), 1)
+        art = re.search(r'<article[^>]*id="acao-a1".*?</article>', html, re.S).group(0)
+        self.assertIn("SEO + GEO", art)
+        self.assertIn(title, art)
+
+    def test_handoff_names_both_modes(self):
+        rep = self.rep()
+        text = R.handoff_prompt(rep, R.compute(rep, rubric()), sources())
+        self.assertIn("SEO + GEO", text)
+        self.assertNotIn("BOTH", text)
+
+
 @unittest.skipUnless(VERIFY.exists(), "verify_report.py not written yet")
 class VerifyGate(unittest.TestCase):
     def test_refuses_to_render_when_verify_fails(self):

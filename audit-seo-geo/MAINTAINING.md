@@ -21,13 +21,13 @@ A check carries `spec_ids`. Its tier decides how it enters the report:
 
 1. Find the criterion in the spec, or add it to the spec first, with a source and a status.
 2. A criterion moves tiers only with new evidence, recorded in the spec. Two independent sources, or the platform documenting its own behaviour, make it VALIDADO. Practitioner write-ups alone never do.
-3. Edit `reference/rubric.json` (labels in pt-BR, `spec_ids`, `sources`), then the check's anchor and "Evidence:" line in `reference/seo.md` or `reference/geo.md`.
+3. Edit `reference/rubric.json` (labels in pt-BR, `spec_ids`, `sources`), then the check's anchor and "Evidence:" line in the `reference/seo-checks-*.md` file of its category, `seo-conditional.md` or `reference/geo.md`.
 4. If the evidence is missing, extend `scripts/collect.py` test-first. Plant the case in `tests/fixture_site.py`, and keep `evidence.md` ≤ 20 KB, because the auditing agent reads it in full.
 
 ## Layout
 
 - `SKILL.md`: the steps and the judgement essentials (always loaded).
-- `reference/seo.md`, `geo.md`, `popular.md`: loaded per mode. Profile rules, anchors and evidence locations. `seo-conditional.md` holds the SEO anchors gated by a rare feature or a site type; keep `seo.md` small enough for one read by moving rare checks there, not common ones.
+- `reference/seo.md`, `geo.md`, `popular.md`: loaded per mode. Profile rules, anchors and evidence locations. SEO anchors live in `seo-checks-crawl.md` and `seo-checks-page.md` (one file per category group, each small enough for one read), and `seo-conditional.md` holds those gated by a rare feature or a site type; put a new check in the file of its category.
 - `reference/rubric.json`, `sources.json`: machine data. Category weights, check weights, flags, labels, source URLs.
 - `scripts/collect.py`: the evidence. `scaffold_report.py`: the skeleton per mode and profile. `verify_report.py`: the 10-rule gate. `render_report.py`: Lighthouse-style scoring, the HTML and the handoff prompt.
 - `assets/report.css`: the layout, built only from the design tokens in its `:root` block. Those tokens are the owner's site design system, so keep them.

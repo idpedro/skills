@@ -1464,7 +1464,8 @@ def analyze_page(url: str, res: dict, out_dir: Path, site_host: str, save: bool 
             img_formats[ext] += 1
 
     anchors = parser.anchors
-    internal_paths: set[str] = set()
+    internal_paths: set[str] = set()  # slash-stripped paths: set comparison only (orphans, inbound counts)
+    internal_urls: list[str] = []  # same-host hrefs as written, absolute, fragment dropped, in order: these get fetched
     external_hosts: set[str] = set()
     nav_urls: list[str] = []  # same-host links inside <nav>/<header>/<footer>, absolute, no fragment, in order
     for a in anchors:
@@ -1477,8 +1478,10 @@ def analyze_page(url: str, res: dict, out_dir: Path, site_host: str, save: bool 
             if path != "/":
                 path = path.rstrip("/")
             internal_paths.add(path)
+            nu = urllib.parse.urlunparse(parsed._replace(fragment=""))
+            if nu not in internal_urls:
+                internal_urls.append(nu)
             if a.get("in_nav"):
-                nu = urllib.parse.urlunparse(parsed._replace(fragment=""))
                 if nu not in nav_urls:
                     nav_urls.append(nu)
         elif parsed.hostname:
@@ -1560,6 +1563,7 @@ def analyze_page(url: str, res: dict, out_dir: Path, site_host: str, save: bool 
         "_shingles": shingles(visible_text),
         "_internal_paths": internal_paths,
         "_nav_urls": nav_urls,
+        "_internal_urls": internal_urls[:300],
         "author_signals": author_signals,
         "dates": dates_info,
         "structured_data": schema_check(parser.jsonld_blocks),
@@ -1864,6 +1868,61 @@ def parse_sitemap_xml(text: str) -> tuple[list[dict], list[str]]:
     return entries, children
 
 
+SEARCH_ENGINE_BOTS = ("Googlebot", "Bingbot")
+
+
+def bot_block_flags(ai_matrix: list[dict]) -> list[str]:
+    """Severity for blocked search/user bots. robots.txt disallow of a search/user bot, or any block of
+    Googlebot/Bingbot, is a BLOCKER. A non-200 answer to the User-Agent string alone while robots allows the
+    bot is a WARN: the real crawler comes from published IPs and may get through (WAF rules often key on
+    UA + IP), so it makes the operator's check partial, not an exclusion."""
+    hard: dict = {}
+    soft: dict = {}
+    for b in ai_matrix:
+        if b.get("role") not in ("search", "user") or not b.get("blocked"):
+            continue
+        robots_ok = (b.get("robots_policy") or {}).get("allowed", True)
+        if not robots_ok or b["bot"] in SEARCH_ENGINE_BOTS:
+            hard[b["bot"]] = b.get("block_reason")
+        else:
+            soft[b["bot"]] = b.get("block_reason")
+    out = []
+    if hard:
+        out.append(f"BLOCKER AI search/user bots blocked: {hard}")
+    if soft:
+        out.append(f"WARN AI search/user bot User-Agent refused while robots.txt allows it: {soft} "
+                   "(UA-string test only; the real crawler may pass, so treat the operator's check as partial, not excluded)")
+    return out
+
+
+JSONLD_KEEP = ("@type", "@id", "name", "url", "sameAs")
+
+
+def jsonld_line(node, rest_cap: int = 300, value_cap: int = 300, list_cap: int = 20) -> str:
+    """One JSON-LD node for evidence.md, values exactly as written in the source (no URL relativising).
+    @type/@id/name/url/sameAs are kept whole (each string up to value_cap, sameAs up to list_cap items);
+    the remaining properties share rest_cap characters."""
+    if not isinstance(node, dict):
+        return json.dumps(node, ensure_ascii=False)[:rest_cap]
+
+    def cap(v):
+        if isinstance(v, str):
+            return v if len(v) <= value_cap else v[:value_cap] + "…"
+        if isinstance(v, list):
+            return [cap(x) for x in v[:list_cap]] + (["…"] if len(v) > list_cap else [])
+        return v
+
+    head = {k: cap(node[k]) for k in JSONLD_KEEP if k in node}
+    rest = {k: v for k, v in node.items() if k not in JSONLD_KEEP}
+    text = json.dumps(head, ensure_ascii=False)
+    if rest:
+        tail = json.dumps(rest, ensure_ascii=False)[1:-1]
+        if len(tail) > rest_cap:
+            tail = tail[:rest_cap] + "…"
+        text = text[:-1] + (", " if head else "") + tail + "}"
+    return text
+
+
 def _cell(v, n: int = 70) -> str:
     return str(v if v not in (None, "") else "—").replace("|", "/").replace("\n", " ")[:n]
 
@@ -1890,7 +1949,8 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
       "Facts that are not here live in `evidence.json` (paths in `reference/*.md` \"Evidence:\" lines); HTML of every sampled page is in `pages/`.\n")
     w("## Flags\n")
     flags = evidence["flags"]
-    for f in [f for f in flags if f.startswith("BLOCKER")] + [f for f in flags if not f.startswith("BLOCKER")]:
+    for f in ([f for f in flags if f.startswith("BLOCKER")] + [f for f in flags if f.startswith("WARN")]
+              + [f for f in flags if not f.startswith(("BLOCKER", "WARN"))]):
         w(f"- {relt(f)}")
     if not flags:
         w("- (none)")
@@ -1977,24 +2037,23 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
     alts = [a for a in evidence.get("declared_alternates", []) if not a.get("href") or "hreflang" not in str(a)]
     w("- Alternates declared on home: " + (", ".join(f"{a.get('type') or 'html'} {rel(a.get('href'))}" for a in alts[:8]) or "none"))
 
-    # ---- AI bots
-    w("\n## AI bots (home)\n")
-    exc, okb, tok = [], [], []
+    # ---- AI and search bots: one row per token, so the auditor never needs evidence.json for this
+    w("\n## AI and search bots\n")
+    w(f"Home `{rel(final_root)}` fetched with each User-Agent; robots verdict for `/` with the group that decided it (`*` = wildcard group).\n")
+    w("| bot | operator | purpose | robots / (group) | HTTP | same HTML |\n|---|---|---|---|---|---|")
     for row in ai_matrix:
         pol = row.get("robots_policy") or {}
-        if not row["fetched"]:
-            tok.append(row["bot"] + ("" if pol.get("allowed") else " (robots: blocked)"))
-        elif row["block_reason"] or not pol.get("allowed") or row.get("same_hash_as_browser") is False:
-            exc.append(row)
+        grp = {"specific": row["bot"], "wildcard": "*", "none": "no group"}.get(pol.get("group"), "—")
+        verdict = ("yes" if pol.get("allowed", True) else "no") + f" ({grp})"
+        if row.get("fetched"):
+            http = str(row.get("status") or (row.get("error") or "error"))[:30]
+            same = {True: "yes", False: "no"}.get(row.get("same_hash_as_browser"), "—")
         else:
-            okb.append(row["bot"])
-    if exc:
-        w("| bot | role | robots allows / | status | same HTML | blocked |\n|---|---|---|---|---|---|")
-        for row in exc:
-            pol = row.get("robots_policy") or {}
-            w(f"| {row['bot']} | {row['role']} | {pol.get('allowed')} ({pol.get('group')}) | {row['status']} | {row.get('same_hash_as_browser')} | {row['block_reason'] or 'no'} |")
-    w(f"- OK: robots allow `/`, HTTP 200, same HTML as browser for {', '.join(okb)}.")
-    w(f"- Token only, not fetched: {', '.join(tok)}.")
+            http, same = "not fetched", "—"
+        w(f"| {row['bot']} | {row.get('operator')} | {row['role']} | {verdict} | {_cell(http, 30)} | {same} |")
+    na = [r["bot"] for r in ai_matrix if r.get("robots_authoritative") is False]
+    if na:
+        w(f"- User-triggered fetchers that may not follow robots.txt: {', '.join(na)}. Not fetched = token without a public User-Agent (robots verdict only).")
     bpc = evidence.get("bot_page_checks", [])
     bad_bp = [b for b in bpc if not b["same_bytes"] or b["status"] != b["browser_status"] or not b["robots_allowed"]]
     w(f"- Googlebot UA on {len(bpc)} inner pages: " + ("OK: same status and bytes as browser" if not bad_bp else "; ".join(f"{rel(b['url'])} {b['status']} vs {b['browser_status']}" for b in bad_bp)) + ".")
@@ -2002,10 +2061,13 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
     # ---- pages
     w("\n## Pages\n")
     w("| page | st | lang (expected) | H1 | title (len) | description (len) | words | snippet | JSON-LD |\n|---|---|---|---|---|---|---|---|---|")
+    def label(p):
+        return rel(p["url"]) + (f" (redirect stub → {rel(p['redirect_stub'])})" if p.get("redirect_stub") else "")
+
     for p in pages:
         snip = "BLOCKED" if (p.get("snippet") or {}).get("blocked") else "ok"
         lg = _cell(p.get("html_lang"), 8) + (f" ({p.get('expected_lang')})" if p.get("lang_mismatch") else "")
-        w(f"| {rel(p['url'])} | {p.get('status')} | {lg} | {p.get('h1_count')}: {_cell(' / '.join(p.get('headings', {}).get('h1', [])), 45)} | "
+        w(f"| {label(p)} | {p.get('status')} | {lg} | {p.get('h1_count')}: {_cell(' / '.join(p.get('headings', {}).get('h1', [])), 45)} | "
           f"{_cell(p.get('title'), 60)} ({p.get('title_length')}) | {_cell(p.get('description'), 70)} ({p.get('description_length')}) | {p.get('word_count')} | {snip} | {_cell(', '.join(p.get('jsonld', {}).get('types', [])[:6]), 40)} |")
     w("\n### Page signals\n")
     w("| page | canonical | robots / x-robots | hreflang | img n/noalt | anchors out | nohref/js/hash/empty/generic | ext rel tot/nf/sp/ugc/none | scripts ext/inline | bytes | ms |\n|---|---|---|---|---|---|---|---|---|---|---|")
@@ -2014,7 +2076,7 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
         cn = p.get("canonical")
         canon = "self" if cn and not p.get("canonical_mismatch") else (rel(cn) if cn else "none")
         rb = "/".join(x for x in [p.get("meta_robots"), p.get("x_robots_tag")] if x) or "—"
-        w(f"| {rel(p['url'])} | {_cell(canon, 30)} | {_cell(rb, 40)} | {len(p.get('hreflang') or [])} | {im.get('count')}/{im.get('missing_alt')} | {p.get('links', {}).get('outgoing_links_count')} | "
+        w(f"| {label(p)} | {_cell(canon, 30)} | {_cell(rb, 40)} | {len(p.get('hreflang') or [])} | {im.get('count')}/{im.get('missing_alt')} | {p.get('links', {}).get('outgoing_links_count')} | "
           f"{lq.get('nohref_count')}/{lq.get('javascript_count')}/{lq.get('hash_only_count')}/{lq.get('empty_anchor_count')}/{lq.get('generic_anchor_count')} | "
           f"{er.get('total')}/{er.get('nofollow')}/{er.get('sponsored')}/{er.get('ugc')}/{er.get('no_rel')} | {p.get('scripts', {}).get('external_count')}/{p.get('scripts', {}).get('inline_count')} | {(p.get('size') or {}).get('total_bytes')} | {p.get('response_ms')} |")
     jb = [f"{rel(p['url'])} {p['link_quality']['js_bound_href']['count']} {p['link_quality']['js_bound_href']['examples'][:2]}" for p in pages if (p.get("link_quality") or {}).get("js_bound_href", {}).get("count")]
@@ -2026,7 +2088,7 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
     for p in pages:
         x = []
         if p.get("redirect_history"): x.append(f"redirects {p['redirect_history']} types {p.get('redirect_types')}")
-        if p.get("js_shell_suspected"): x.append("JS shell suspected")
+        if p.get("js_shell_suspected") and not p.get("redirect_stub"): x.append("JS shell suspected")
         if p.get("challenge_suspected"): x.append("challenge page suspected")
         if p.get("heading_skips"): x.append(f"heading skips {p['heading_skips']}")
         if p.get("broken_anchors"): x.append(f"broken anchors {p['broken_anchors'][:3]}")
@@ -2110,6 +2172,9 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
         ex = (p.get("text_excerpt") or "")[:240]
         ts = p.get("text_signals") or {}
         pg = ts.get("paragraphs", {})
+        if p.get("redirect_stub"):
+            w(f"- {label(p)}: meta-refresh stub, no content; text checks use the effective home.")
+            continue
         head = f"- {rel(p['url'])} ({p.get('saved_html')}): words {p.get('word_count')}, numbers {p.get('numbers_count')}, years {p.get('years_found')}, '?' {p.get('question_marks')}, details/summary {p.get('details_count')}/{p.get('summary_count')}, paragraphs {pg.get('count')} (median {pg.get('median_words')} words, short {pg.get('short_share')}), top terms " + ", ".join(f"{t['term']} {t['count']}" for t in (ts.get("top_terms") or [])[:3]) + ". "
         if p.get("text_hash") in seen:
             head += f"Text identical to {rel(seen[p['text_hash']])}."
@@ -2122,11 +2187,10 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
     for p in pages:
         out = []
         for node in p.get("jsonld", {}).get("nodes", [])[:10]:
-            blob = json.dumps(node, ensure_ascii=False)[:400]
-            key = re.sub(r"https?://[^/\"]+", "", blob)
+            key = re.sub(r"https?://[^/\"]+", "", json.dumps(node, ensure_ascii=False))
             if key not in shown:
                 shown.add(key)
-                out.append(relt(blob))
+                out.append(jsonld_line(node))
         if out:
             w(f"- {rel(p['url'])}:")
             for o in out:
@@ -2156,6 +2220,7 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
 
     w("\n## Limits\n")
     w("- Anonymous public requests; no GSC, analytics or backlinks. Raw HTML only unless Playwright is installed. CrUX only with `CRUX_API_KEY`. Sample only, no crawl: orphans, duplicate scale and sitemap quality hold inside the sample. Bot checks use the User-Agent string, not Google's IPs. Force key pages with `--urls`.")
+    w("- prompt-tracking.csv: template for measuring citations, see reference/prompt-tracking.md.")
     return "\n".join(md) + "\n"
 
 
@@ -2196,6 +2261,11 @@ def main() -> int:
     # 1. Root: https and http redirect
     https_res = fetch(site_url, timeout=args.timeout, purpose="root")
     final_root = https_res.get("final_url") or site_url
+    # internal vs external is judged against the host the home ends up on (the target may redirect
+    # to another host); www/apex stay equivalent because the www. prefix is dropped
+    final_host = (urllib.parse.urlparse(final_root).hostname or host).lower()
+    site_host = final_host.removeprefix("www.")
+    evidence["final_host"] = final_host
     evidence["http_root"] = {k: v for k, v in https_res.items() if k not in ("text", "headers")}
     evidence["http_root"]["headers"] = https_res.get("headers", {})
     http_url = urllib.parse.urlunparse(("http", parsed.netloc, parsed.path or "/", "", "", ""))
@@ -2477,6 +2547,10 @@ def main() -> int:
         pages.append(page)
     if evidence.get("effective_home"):
         root_page = next((q for q in pages if same_url(q["url"], evidence["effective_home"]["url"])), root_page)
+        # the root is only a meta-refresh stub: page-level content checks belong to the effective home
+        for q in pages:
+            if q.get("meta_refresh") and same_url(q["url"], evidence["effective_home"]["root_url"]):
+                q["redirect_stub"] = evidence["effective_home"]["url"]
     evidence["pages"] = pages
     evidence["pages_analyzed"] = [p["url"] for p in pages]
     evidence["pages_failed"] = [{"url": p["url"], "status": p["status"], "error": p["error"]} for p in pages if not p["status"] or p["status"] >= 400]
@@ -2507,13 +2581,14 @@ def main() -> int:
     link_candidates: list[str] = []
     seen_links: set[str] = set()
     origin = urllib.parse.urlunparse((root_parsed.scheme, root_parsed.netloc, "/", "", "", ""))
+    # test each href as written (trailing slash kept, fragment dropped): a slash-stripped
+    # path turns every /foo/ link on a trailing-slash site into a false redirect
     for p in pages:
-        for path in p.get("links", {}).get("internal_paths_all", []):
+        for full in p.get("_internal_urls") or [urllib.parse.urljoin(origin, x) for x in p.get("links", {}).get("internal_paths_all", [])]:
             if len(link_candidates) >= 12:
                 break
-            if static_ext.search(path) or "?" in path:
+            if static_ext.search(urllib.parse.urlparse(full).path):
                 continue
-            full = urllib.parse.urljoin(origin, path)
             n = norm_url(full)
             if n in sampled_norms or n in seen_links:
                 continue
@@ -2741,7 +2816,7 @@ def main() -> int:
     # title / description quality across the sample (SEO-41/44)
     GENERIC_TITLES = {"home", "início", "inicio", "index", "untitled", "página inicial", "pagina inicial", "welcome", "bem-vindo",
                       "new page", "document", "app", "página sem título"}
-    ok_pages = [p for p in pages if p.get("status") == 200]
+    ok_pages = [p for p in pages if p.get("status") == 200 and not p.get("redirect_stub")]
     suffix_groups: dict[str, list[str]] = {}
     prefix_groups: dict[str, list[str]] = {}
     for p in ok_pages:
@@ -2930,14 +3005,14 @@ def main() -> int:
         assets.append({"url": ru, "kind": kind, "status": ares.get("status"), "bytes": size,
                        "content_type": ares.get("headers", {}).get("content-type", ""),
                        "over_2mb": bool(size and size > GOOGLEBOT_LIMIT), "robots_blocked_googlebot": not ok})
-    file_paths: list[str] = []
+    file_urls: list[str] = []
     for q in pages:
-        for path in q.get("links", {}).get("internal_paths_all", []):
-            if Path(path).suffix.lower() in FILE_TYPES and path not in file_paths:
-                file_paths.append(path)
+        for fu in q.get("_internal_urls") or [urllib.parse.urljoin(origin_root, x) for x in q.get("links", {}).get("internal_paths_all", [])]:
+            if Path(urllib.parse.urlparse(fu).path).suffix.lower() in FILE_TYPES and fu not in file_urls:
+                file_urls.append(fu)
     files = []
-    for path in file_paths[:3]:
-        fu = urllib.parse.urljoin(origin_root, path)
+    for fu in file_urls[:3]:
+        path = urllib.parse.urlparse(fu).path
         fres2 = fetch(fu, timeout=min(10, args.timeout), purpose="linked-file", method="HEAD")
         ct = fres2.get("headers", {}).get("content-type", "")
         files.append({"url": fu, "status": fres2.get("status"), "content_type": ct,
@@ -3092,8 +3167,10 @@ def main() -> int:
     def group_flag(key: str, url: str):
         grouped.setdefault(key, []).append(url)
 
+    stub_skipped = False
     for p in pages:
         u = p["url"]
+        stub = bool(p.get("redirect_stub"))  # content checks on a meta-refresh stub would only repeat "empty page"
         if p.get("status") != 200:
             flags.append(f"Status {p.get('status')}: {u}")
         if p.get("challenge_suspected"):
@@ -3112,28 +3189,30 @@ def main() -> int:
             flags.append(f"BLOCKER snippet not allowed ({'; '.join(p['snippet']['directives'])}): {u} is excluded from snippets, AI Overviews and AI Mode")
         if (p.get("snippet") or {}).get("data_nosnippet_count"):
             group_flag("data-nosnippet elements present (hidden from snippets; check they are not key content)", u)
-        if not p.get("canonical"):
+        if stub:
+            stub_skipped = True
+        elif not p.get("canonical"):
             group_flag("No canonical", u)
-        if not p.get("title"):
+        if not stub and not p.get("title"):
             group_flag("No <title>", u)
-        if not p.get("description"):
+        if not stub and not p.get("description"):
             group_flag("No meta description", u)
-        if p.get("h1_count") == 0:
+        if not stub and p.get("h1_count") == 0:
             group_flag("No H1 (info only: Google does not require one, but the page topic should be clear)", u)
         if p.get("jsonld", {}).get("errors"):
             flags.append(f"JSON-LD parse error on {u}: {p['jsonld']['errors']}")
-        if p.get("jsonld", {}).get("blocks", 0) == 0:
+        if not stub and p.get("jsonld", {}).get("blocks", 0) == 0:
             group_flag("No JSON-LD", u)
         if p.get("images", {}).get("missing_alt"):
             group_flag(f"{p['images']['missing_alt']} image(s) without alt attribute", u)
         if p.get("broken_anchors"):
             flags.append(f"In-page anchors point to missing IDs on {u}: {p.get('broken_anchors')[:10]}")
-        if p.get("links", {}).get("outgoing_links_count", 0) == 0:
+        if not stub and p.get("links", {}).get("outgoing_links_count", 0) == 0:
             if ((p.get("link_quality") or {}).get("fragment_only") or {}).get("count"):
                 group_flag("Page without outgoing links (only in-page #fragment links; normal for a one-page site)", u)
             else:
                 group_flag("Page without outgoing links", u)
-        if p.get("js_shell_suspected"):
+        if p.get("js_shell_suspected") and not stub:
             flags.append(f"Content may depend on JavaScript (little text/headings/links in raw HTML): {u}")
         if p.get("status") == 200:
             rt_ = p["redirect_types"]
@@ -3180,6 +3259,10 @@ def main() -> int:
                 flags.append(f"Retry-After header on {u}: {p['retry_after']}")
     for key, urls in grouped.items():
         flags.append(f"{key}: {len(urls)} page(s) {urls[:5]}{' …' if len(urls) > 5 else ''}")
+    if stub_skipped:
+        eh = evidence["effective_home"]
+        flags.append(f"Info: root is a meta-refresh stub to {eh['url']}; page checks (title, description, canonical, H1, JSON-LD, "
+                     f"links, JS dependence) use the effective home, not the stub {eh['root_url']}")
     for group in evidence["duplicates"]["content"]:
         flags.append(f"Identical visible content on {len(group)} URLs: {group[:8]}")
     for group in evidence["duplicates"]["titles"]:
@@ -3208,9 +3291,7 @@ def main() -> int:
     if endpoints["robots.txt"]["status"] != 200:
         flags.append(f"/robots.txt returned {endpoints['robots.txt']['status']}")
     summary = evidence["ai_bots_summary"]
-    if summary["search_or_user_blocked"]:
-        detail = {b["bot"]: b["block_reason"] for b in ai_matrix if b["bot"] in summary["search_or_user_blocked"]}
-        flags.append(f"BLOCKER AI search/user bots blocked: {detail}")
+    flags.extend(bot_block_flags(ai_matrix))
     if summary["content_differs_from_browser"]:
         flags.append(f"AI bots get different HTML than the browser (check for cloaking/WAF pages): {summary['content_differs_from_browser']}")
     if summary["training_blocked"]:
@@ -3373,6 +3454,8 @@ def main() -> int:
         "primary_entity_names": root_page.get("jsonld", {}).get("entity_names") if pages else [],
     }
 
+    for q in pages:
+        q.pop("_internal_urls", None)
     (out_dir / "evidence.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # evidence.md — the agent reads this whole file, so it is compact: aggregated tables, "OK:" lines for

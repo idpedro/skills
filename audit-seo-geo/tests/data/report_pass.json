@@ -89,10 +89,10 @@
   },
   "owner_checklist": {
     "own_gsc_cobertura": {
-      "note": ""
+      "note": "Abrir o Search Console → Páginas e conferir os motivos de não indexação."
     },
     "own_bing_webmaster": {
-      "note": ""
+      "note": "Abrir o Bing Webmaster Tools → Sites e confirmar a verificação."
     }
   },
   "popular": {

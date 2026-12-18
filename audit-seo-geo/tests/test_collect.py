@@ -750,6 +750,24 @@ class MetaRefreshRoot(unittest.TestCase):
     def test_root_meta_refresh_flag(self):
         self.assertIn("root uses meta refresh instead of a server 301/308 redirect", " ".join(self.ev["flags"]))
 
+    # v5 fix 3: page checks that only fail on the stub are not reported against the root
+    def test_stub_only_page_flags_collapsed(self):
+        root = self.site.url + "/"
+        flags = self.ev["flags"]
+        for key in ("No <title>", "No meta description", "No canonical", "No H1", "No JSON-LD", "Page without outgoing links"):
+            for f in flags:
+                if f.startswith(key) or f.startswith("Info: " + key):
+                    self.assertNotIn(repr(root), f, f)
+        self.assertFalse([f for f in flags if f.startswith("Content may depend on JavaScript") and f.endswith(root)], flags)
+        stub = [f for f in flags if f.startswith("Info: root is a meta-refresh stub")]
+        self.assertEqual(len(stub), 1, flags)
+        self.assertIn("/docs/start", stub[0])
+
+    def test_stub_row_marked_in_evidence_md(self):
+        md = (Path(self.tmp.name) / "o" / "evidence.md").read_text(encoding="utf-8")
+        self.assertIn("| / (redirect stub → /docs/start) |", md)
+        self.assertIn("root uses meta refresh", md)
+
 
 class AnchorAccessibleText(unittest.TestCase):
     @classmethod
@@ -902,6 +920,14 @@ class CollectV4HostAndDates(unittest.TestCase):
                 tempfile.TemporaryDirectory() as tmp:
             cls.ev = run_collect(f"http://localhost:{site.port}", Path(tmp) / "o", "--max-pages", "10")
 
+    # v5 fix 2: links on the final host are internal even though the target host was different
+    def test_site_host_follows_final_host(self):
+        home = self.ev["pages"][0]
+        self.assertEqual(path_of(home["url"]), "/")
+        self.assertNotIn("127.0.0.1", home["links"]["external_hosts"])
+        self.assertIn("/pricing", home["links"]["internal_paths_all"])
+        self.assertEqual(self.ev["final_host"], "127.0.0.1")
+
     # fix 4
     def test_sitemap_redirect_only_when_that_url_redirects(self):
         red = {path_of(u) for u in self.ev["sitemap"]["sample_issues"]["redirected"]}
@@ -926,6 +952,97 @@ class MetaRefreshMobile(unittest.TestCase):
         self.assertEqual(path_of(m["url"]), "/docs/start")
         self.assertEqual(m["differences"], [])
         self.assertEqual(m["meta_refresh_followed"]["target"], "/docs/start")
+
+
+class CollectV5EvidenceFixes(unittest.TestCase):
+    """v5: exact hrefs in link checks, bot table, JSON-LD as written, UA-only block severity, csv pointer."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.site = FixtureSite(slash_link=True, long_jsonld=True).__enter__()
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name) / "o"
+        cls.ev = run_collect(cls.site.url, cls.out, "--max-pages", "2", "--bot-pages", "0", "--no-headless",
+                             "--alt-host", f"localhost:{cls.site.port}")
+        cls.md = (cls.out / "evidence.md").read_text(encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.site.__exit__(None, None, None)
+        cls.tmp.cleanup()
+
+    # fix 1
+    def test_internal_link_checked_as_written(self):
+        res = {path_of(r["url"]): r for r in self.ev["internal_link_checks"]["results"]}
+        self.assertIn("/qa/slash/", res, list(res))
+        self.assertNotIn("/qa/slash", res)
+        self.assertEqual(res["/qa/slash/"]["status"], 200)
+        self.assertFalse(res["/qa/slash/"]["redirect_history"])
+        self.assertNotIn("#", res["/qa/slash/"]["url"])
+        self.assertNotIn("/qa/slash/", {path_of(r["url"]) for r in self.ev["internal_link_checks"]["redirected"]})
+
+    # fix 4
+    def test_bot_table_in_evidence_md(self):
+        self.assertIn("## AI and search bots", self.md)
+        sec = self.md.split("## AI and search bots", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("| bot | operator | purpose | robots / (group) | HTTP | same HTML |", sec)
+        rows = {l.split("|")[1].strip(): [c.strip() for c in l.split("|")[1:-1]] for l in sec.splitlines() if l.startswith("| ") and not l.startswith("| bot")}
+        self.assertEqual(rows["Claude-SearchBot"], ["Claude-SearchBot", "Anthropic", "search", "yes (*)", "403", "no"])
+        self.assertEqual(rows["PerplexityBot"][3], "no (PerplexityBot)")
+        self.assertEqual(rows["GPTBot"][2], "training")
+        self.assertEqual(rows["Googlebot"][4:], ["200", "yes"])
+        self.assertEqual(rows["Google-Extended"][4:], ["not fetched", "—"])
+
+    # fix 5
+    def test_jsonld_values_as_written_and_untruncated(self):
+        sec = self.md.split("### JSON-LD nodes", 1)[1].split("\n## ", 1)[0]
+        self.assertIn(f'"url": "{self.site.url}"', sec)
+        self.assertNotIn('"url": ""', sec)
+        self.assertIn('"name": "Acme Analytics International Holdings"', sec)
+        for i in range(8):
+            self.assertIn(f"https://social{i}.example/acme-analytics-official-profile-page-{i}", sec)
+
+    # fix 6
+    def test_ua_only_block_is_warn_robots_block_is_blocker(self):
+        flags = self.ev["flags"]
+        blockers = " | ".join(f for f in flags if f.startswith("BLOCKER"))
+        self.assertIn("PerplexityBot", blockers)
+        self.assertNotIn("Claude-SearchBot", blockers)
+        warns = [f for f in flags if f.startswith("WARN") and "Claude-SearchBot" in f]
+        self.assertEqual(len(warns), 1, flags)
+        self.assertIn("403", warns[0])
+        self.assertIn("PerplexityBot", self.ev["ai_bots_summary"]["search_or_user_blocked"])
+        self.assertIn("Claude-SearchBot", self.ev["ai_bots_summary"]["search_or_user_blocked"])
+
+    def test_search_engine_ua_block_stays_blocker(self):
+        c = load_collect()
+        rows = [
+            {"bot": "Googlebot", "role": "search", "blocked": True, "block_reason": "HTTP 403", "robots_policy": {"allowed": True}},
+            {"bot": "Claude-User", "role": "user", "blocked": True, "block_reason": "HTTP 403", "robots_policy": {"allowed": True}},
+            {"bot": "OAI-SearchBot", "role": "search", "blocked": True, "block_reason": "robots.txt", "robots_policy": {"allowed": False}},
+            {"bot": "GPTBot", "role": "training", "blocked": True, "block_reason": "robots.txt", "robots_policy": {"allowed": False}},
+        ]
+        flags = c.bot_block_flags(rows)
+        blockers = " ".join(f for f in flags if f.startswith("BLOCKER"))
+        warns = " ".join(f for f in flags if f.startswith("WARN"))
+        self.assertIn("Googlebot", blockers)
+        self.assertIn("OAI-SearchBot", blockers)
+        self.assertIn("Claude-User", warns)
+        self.assertNotIn("Claude-User", blockers)
+        self.assertNotIn("GPTBot", blockers + warns)
+
+    def test_blocker_then_warn_order_in_md(self):
+        sec = self.md.split("## Flags", 1)[1].split("\n## ", 1)[0]
+        sev = [l[2:].split(" ", 1)[0] for l in sec.splitlines() if l.startswith("- ")]
+        firsts = [x for x in sev if x in ("BLOCKER", "WARN")]
+        self.assertEqual(firsts, sorted(firsts))  # BLOCKER before WARN
+        self.assertEqual(sev[:len(firsts)], firsts)
+
+    # fix 7
+    def test_prompt_tracking_pointer_last_line(self):
+        last = self.md.rstrip("\n").splitlines()[-1]
+        self.assertIn("prompt-tracking.csv", last)
+        self.assertIn("reference/prompt-tracking.md", last)
 
 
 class DefaultOutDir(unittest.TestCase):

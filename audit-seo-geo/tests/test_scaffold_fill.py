@@ -56,8 +56,10 @@ def filled_portfolio():
 class RubricHints(unittest.TestCase):
     def test_each_check_carries_weight_exclusion_and_category(self):
         r = build("both")
-        self.assertEqual(r["checks"]["seo_status_http"]["_rubric"], {"weight": 10, "exclusion": True, "category": "seo_acesso"})
-        self.assertEqual(r["checks"]["seo_title"]["_rubric"], {"weight": 6, "exclusion": False, "category": "seo_conteudo"})
+        self.assertEqual(r["checks"]["seo_status_http"]["_rubric"], {"weight": 10, "exclusion": True, "category": "seo_acesso",
+                                                                    "sources": ["G-TECH", "G-HTTP"]})
+        self.assertEqual(r["checks"]["seo_title"]["_rubric"], {"weight": 6, "exclusion": False, "category": "seo_conteudo",
+                                                              "sources": ["G-TITLE"]})
         self.assertEqual(r["checks"]["geo_ai_bots"]["_rubric"]["category"], "geo_acesso_ia")
 
     def test_inherited_gate_in_geo_only_points_to_its_seo_category(self):
@@ -138,7 +140,8 @@ class ScaffoldMerge(unittest.TestCase):
         old = filled_portfolio()
         old["checks"]["seo_title"]["_rubric"] = {"weight": 1, "exclusion": True, "category": "x"}
         new, _ = scaffold_mod.merge_reports(old, build("seo", "portfolio"))
-        self.assertEqual(new["checks"]["seo_title"]["_rubric"], {"weight": 6, "exclusion": False, "category": "seo_conteudo"})
+        self.assertEqual(new["checks"]["seo_title"]["_rubric"], {"weight": 6, "exclusion": False, "category": "seo_conteudo",
+                                                                "sources": ["G-TITLE"]})
 
 
 class ScaffoldCli(unittest.TestCase):
@@ -269,6 +272,160 @@ class FillCli(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn("seo_title", p.stderr)
         self.assertEqual(out, base_report())
+
+
+class ScaffoldHintsForSourcesAndOwner(unittest.TestCase):
+    def test_popular_items_carry_their_sources(self):
+        r = build("both")
+        self.assertEqual(r["popular"]["pop_llms_txt"]["_rubric"]["sources"], ["G-AIOPT"])
+
+    def test_owner_items_carry_label_and_how(self):
+        r = build("seo")
+        self.assertEqual(r["owner_checklist"]["own_gsc_cobertura"]["_rubric"],
+                         {"label": "Cobertura no Search Console", "how": "Search Console, Páginas."})
+        self.assertEqual(r["owner_checklist"]["own_gsc_cobertura"]["note"], "")
+
+    def test_real_rubric_every_check_hint_has_valid_sources(self):
+        rubric = json.loads(REAL_RUBRIC.read_text(encoding="utf-8"))
+        keys = verify_mod.known_sources(rubric, REAL_RUBRIC)
+        r = build("both", rubric=rubric)
+        for cid, c in r["checks"].items():
+            self.assertTrue(c["_rubric"]["sources"], cid)
+            self.assertLessEqual(set(c["_rubric"]["sources"]), keys, cid)
+
+    def test_owner_hint_survives_merge_and_note_is_kept(self):
+        old = build("seo")
+        old["owner_checklist"]["own_gsc_cobertura"]["note"] = "Abrir o Search Console."
+        del old["owner_checklist"]["own_gsc_cobertura"]["_rubric"]
+        new, _ = scaffold_mod.merge_reports(old, build("seo"))
+        own = new["owner_checklist"]["own_gsc_cobertura"]
+        self.assertEqual(own["note"], "Abrir o Search Console.")
+        self.assertEqual(own["_rubric"]["how"], "Search Console, Páginas.")
+
+
+class ScaffoldMultilingualFeature(unittest.TestCase):
+    def run_cli(self, d, *extra):
+        return subprocess.run([sys.executable, "-I", str(SCRIPTS / "scaffold_report.py"), d, "--mode", "seo",
+                               "--profile-type", "portfolio", "--site-name", "Exemplo", "--rubric", str(REAL_RUBRIC),
+                               "--fresh", *extra], capture_output=True, text=True)
+
+    def test_features_multilingual_and_the_alias_give_the_same_profile(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "evidence.json").write_text(json.dumps(EVIDENCE), encoding="utf-8")
+            profiles = []
+            for extra in (["--features", "multilingual"], ["--multilingual"], ["--multilingual", "--features", "multilingual,has_video"]):
+                p = self.run_cli(d, *extra)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                r = json.loads((Path(d) / "report.json").read_text(encoding="utf-8"))
+                profiles.append(r["site"]["profile"])
+                self.assertIsNone(r["checks"]["seo_hreflang"]["result"])
+            self.assertTrue(all(pr["multilingual"] for pr in profiles))
+            self.assertEqual(profiles[0], profiles[1])
+            self.assertEqual(profiles[2]["features"], ["has_video", "multilingual"])
+
+
+class FillUnknownIdSection(unittest.TestCase):
+    def test_id_sent_under_the_wrong_section_names_its_section(self):
+        r = base_report()
+        with self.assertRaises(fill_mod.PatchError) as cm:
+            fill_mod.apply_patch(r, {"checks": {"pop_meta_keywords": {"result": "pass"}}})
+        self.assertIn("belongs to popular", str(cm.exception))
+        with self.assertRaises(fill_mod.PatchError) as cm:
+            fill_mod.apply_patch(r, {"popular": {"seo_title": {"result": "pass"}}})
+        self.assertIn("belongs to checks", str(cm.exception))
+
+    def test_id_from_a_mode_not_audited_says_so(self):
+        r = build("seo")
+        with self.assertRaises(fill_mod.PatchError) as cm:
+            fill_mod.apply_patch(r, {"checks": {"geo_ai_bots": {"result": "pass"}}}, rubric=RUBRIC)
+        self.assertIn("geo", str(cm.exception))
+        self.assertIn("not in this report", str(cm.exception))
+
+
+class FillRemovesActions(unittest.TestCase):
+    def test_null_for_an_action_id_removes_it(self):
+        r = base_report()
+        out = fill_mod.apply_patch(r, {"actions": {"a2": None, "a1": {"effort": "alto"}}})
+        self.assertEqual([a["id"] for a in out["actions"]], ["a1"])
+        self.assertEqual(out["actions"][0]["effort"], "alto")
+
+    def test_object_form_appends_new_ids(self):
+        r = base_report()
+        out = fill_mod.apply_patch(r, {"actions": {"a9": {"mode": "seo", "title": "Nova"}}})
+        self.assertEqual(out["actions"][-1], {"id": "a9", "mode": "seo", "title": "Nova"})
+
+    def test_empty_list_clears_actions(self):
+        out = fill_mod.apply_patch(base_report(), {"actions": []})
+        self.assertEqual(out["actions"], [])
+
+    def test_removing_an_unknown_action_is_an_error(self):
+        with self.assertRaises(fill_mod.PatchError) as cm:
+            fill_mod.apply_patch(base_report(), {"actions": {"a7": None}})
+        self.assertIn("a7", str(cm.exception))
+
+
+class FillPending(unittest.TestCase):
+    run_cli = FillCli.run_cli
+
+    def checks_only_patch(self):
+        sk = build("seo", "portfolio")
+        filled = base_report()
+        checks = {cid: {k: v for k, v in filled["checks"][cid].items()} for cid in sk["checks"]}
+        checks["seo_status_http"].update(result="fail", score=0)
+        del checks["seo_title"]
+        return sk, {"checks": checks}
+
+    def test_checks_first_patch_exits_0_with_a_pending_block(self):
+        sk, patch = self.checks_only_patch()
+        p, out = self.run_cli(sk, patch)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("Pending", p.stdout)
+        self.assertIn("seo_title", p.stdout)
+        self.assertRegex(p.stdout, r"seo_status_http.*weight 10.*fail")
+        self.assertRegex(p.stdout, r"pending: \d+ checks, 1 actions — not final until verify passes")
+        self.assertNotIn("ERROR", p.stdout)
+        self.assertEqual(out["checks"]["seo_status_http"]["result"], "fail")
+
+    def test_strict_keeps_verify_exit_code(self):
+        sk, patch = self.checks_only_patch()
+        with tempfile.TemporaryDirectory() as d:
+            rp, pp = Path(d) / "report.json", Path(d) / "patch.json"
+            rp.write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+            pp.write_text(json.dumps(patch, ensure_ascii=False), encoding="utf-8")
+            p = subprocess.run([sys.executable, "-I", str(SCRIPTS / "fill_report.py"), str(rp), str(pp),
+                                "--rubric", str(RUBRIC_MIN), "--strict"], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("ERROR [R6]", p.stdout)
+
+    def test_real_errors_still_exit_1_alongside_pending(self):
+        sk, patch = self.checks_only_patch()
+        patch["checks"]["seo_robots_blocks"].update(result="partial", score=2)
+        p, _ = self.run_cli(sk, patch)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("checks.seo_robots_blocks.score", p.stdout)
+        self.assertIn("Pending", p.stdout)
+
+
+class ListSources(unittest.TestCase):
+    def run_cli(self, *extra):
+        return subprocess.run([sys.executable, "-I", str(SCRIPTS / "fill_report.py"), "--list-sources", *extra],
+                              capture_output=True, text=True)
+
+    def test_lists_every_key_with_its_title(self):
+        p = self.run_cli()
+        self.assertEqual(p.returncode, 0, p.stderr)
+        sources = json.loads((SKILL_DIR / "reference" / "sources.json").read_text(encoding="utf-8"))
+        lines = p.stdout.strip().splitlines()
+        self.assertEqual(len(lines), len(sources))
+        self.assertIn(f"OAI-BOTS — {sources['OAI-BOTS']['title']}", lines)
+
+    def test_mode_filter_keeps_keys_the_mode_cites(self):
+        geo = self.run_cli("--mode", "geo").stdout.splitlines()
+        seo = self.run_cli("--mode", "seo").stdout.splitlines()
+        self.assertTrue(any(l.startswith("OAI-BOTS — ") for l in geo))
+        self.assertFalse(any(l.startswith("OAI-BOTS — ") for l in seo))
+        self.assertTrue(any(l.startswith("G-TITLE — ") for l in seo))
+        self.assertLess(len(geo), len(self.run_cli().stdout.splitlines()))
 
 
 if __name__ == "__main__":

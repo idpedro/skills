@@ -35,6 +35,10 @@ v3 additions (all reachable only through --urls, so the sitemap stays at 19 URLs
 - FixtureSite(build_stamp="2026-12-01T00:00:00Z"): every HTML page gets article:modified_time = the stamp and
   JSON-LD dateModified is rewritten to it (a build-time date shared by all pages).
 - FixtureSite(sitemap_alt=True, sitemap_extra=["/old-url"]): extra paths appended to /sitemap-0.xml.
+- FixtureSite(slash_link=True): every HTML page's <main> also links "/qa/slash/#top"; /qa/slash/ is 200 and
+  /qa/slash (no slash) 308-redirects to it, so a checker that strips the slash sees a false redirect.
+- FixtureSite(long_jsonld=True): the home Organization node gets a long description, an absolute url equal to the
+  bare origin (no trailing slash) and a sameAs list of long absolute URLs.
 - Host "localhost" answers with a redirect to 127.0.0.1 (alt-host probe).
 - Sitemap lists 12 /tools/* URLs, then /jobs/* and /legal/terms (low-value), then /blog/post-1, /pricing, /docs/start, /en.
 """
@@ -114,6 +118,8 @@ class Handler(BaseHTTPRequestHandler):
                 extra = "".join(f'<a href="/a-nav/{i:03d}">n{i}</a>' for i in range(160))
                 extra += "".join(f'<a href="{t}">{t}</a>' for t in TOOLS)
                 body = body.replace("<nav>", "<nav>" + extra, 1)
+            if cfg.get("slash_link"):
+                body = body.replace("</main>", '<a href="/qa/slash/#top">Slash link</a></main>', 1)
             if cfg.get("build_stamp"):
                 stamp = cfg["build_stamp"]
                 body = re.sub(r'"dateModified": "[^"]*"', f'"dateModified": "{stamp}"', body)
@@ -202,6 +208,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect(302, f"{base}/pricing")
         if path == "/" and cfg.get("root_refresh"):
             return self._send(200, '<!doctype html><meta http-equiv="refresh" content="0;url=/docs/start">')
+        if path == "/qa/slash":
+            return self._redirect(308, f"{base}/qa/slash/")
+        if path == "/qa/slash/":
+            return self._send(200, page(base, path, title="QA slash", h1="QA slash"))
         if path == "/qa/spa":
             body = ('<a href="#about">About</a> <a href="#work">Work</a> <a href="#">Top</a> '
                     '<a :href="item.url">Vue short</a> <a x-bind:href="link">Alpine</a> <a v-bind:href="p.url">Vue long</a> '
@@ -230,7 +240,11 @@ class Handler(BaseHTTPRequestHandler):
             ) + f'<meta property="og:title" content="Acme Analytics home"><meta property="og:site_name" content="Acme">' \
                 f'<meta property="og:image" content="{base}/img/og.png">' + ld(
                 {"@context": "https://schema.org", "@type": "WebSite", "name": "Acme", "url": base + "/"},
-                {"@context": "https://schema.org", "@type": "Organization", "name": "Acme", "url": base + "/"})
+                {"@context": "https://schema.org", "@type": "Organization", "name": "Acme", "url": base + "/"}
+                if not cfg.get("long_jsonld") else
+                {"@context": "https://schema.org", "@type": "Organization", "name": "Acme Analytics International Holdings",
+                 "url": base, "description": "D" * 900,
+                 "sameAs": [f"https://social{i}.example/acme-analytics-official-profile-page-{i}" for i in range(8)]})
             body = '<img src="/img/hero.png" alt="Hero" width="800" height="600"><img src="/img/hero.png">'
             if self.headers.get("If-None-Match") == '"home-v1"':
                 return self._send(304, b"", headers={"ETag": '"home-v1"'})

@@ -148,7 +148,7 @@ class Cli(unittest.TestCase):
 
     def test_warnings_do_not_fail(self):
         r = load("report_pass.json")
-        r["checks"]["seo_title"].update(result="na", score=None, evidence=[])
+        r["checks"]["seo_title"].update(result="na", score=None, evidence=[], note="")
         iss = verify_mod.verify(r, RUBRIC, SOURCES)
         self.assertEqual(iss.errors, [])
         self.assertTrue(iss.warnings)
@@ -208,6 +208,107 @@ class Scaffold(unittest.TestCase):
             self.assertEqual(r["modes"], ["geo"])
             self.assertTrue(r["site"]["profile"]["ymyl"])
             self.assertEqual(r["site"]["name"], "Exemplo")
+
+
+def _both_action(check_ids, **kw):
+    a = load("report_pass.json")["actions"][0]
+    a = {**a, "id": "ab", "mode": "both", "check_ids": check_ids, "priority": "depois"}
+    a.update(kw)
+    return a
+
+
+class BothModeActions(unittest.TestCase):
+    def test_both_accepted_when_check_ids_span_the_two_modes(self):
+        r = load("report_pass.json")
+        r["actions"] = [_both_action(["geo_ai_bots", "seo_robots_blocks"])]
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        self.assertEqual(iss.errors, [])
+
+    def test_both_accepted_for_an_inherited_geo_gate(self):
+        r = load("report_pass.json")
+        r["checks"]["seo_status_http"].update(result="fail", score=0)
+        r["actions"].append(_both_action(["seo_status_http"]))
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        self.assertEqual(iss.errors, [])
+
+    def test_both_with_one_mode_only_says_which_mode_to_use(self):
+        r = load("report_pass.json")
+        r["actions"].append(_both_action(["seo_robots_blocks"]))
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        msgs = [e["message"] + " " + e["fix"] for e in iss.errors if e["path"].endswith(".mode")]
+        self.assertTrue(msgs, iss.errors)
+        self.assertIn("use seo or geo", msgs[0])
+
+    def test_both_in_a_single_mode_report_is_an_error(self):
+        r = load("report_pass.json")
+        r["modes"] = ["seo"]
+        for k in ("geo_ai_bots",):
+            del r["checks"][k]
+        del r["popular"]["pop_llms_txt"]
+        del r["indicators"]["ind_citabilidade"]
+        del r["owner_checklist"]["own_bing_webmaster"]
+        r["actions"] = [_both_action(["seo_robots_blocks"])]
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        self.assertTrue(any(e["path"].endswith(".mode") for e in iss.errors), iss.errors)
+
+
+class SourceKeySuggestions(unittest.TestCase):
+    def test_unknown_source_lists_the_checks_rubric_sources_first(self):
+        r = load("report_pass.json")
+        r["actions"][0]["sources"] = ["OPENAI-BOTS"]
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        err = next(e for e in iss.errors if e["path"].endswith(".sources"))
+        self.assertIn("OAI-BOTS", err["fix"])
+        self.assertIn("--list-sources", err["fix"])
+
+
+class NaWithNoteAndOwnerNotes(unittest.TestCase):
+    def test_applicable_na_with_a_note_does_not_warn(self):
+        r = load("report_pass.json")
+        r["checks"]["seo_title"].update(result="na", score=None, evidence=[],
+                                        note="Nenhuma página da amostra tem data sensível ao tempo.")
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        self.assertFalse(any(w["path"] == "checks.seo_title.result" for w in iss.warnings), iss.warnings)
+
+    def test_applicable_na_without_a_note_still_warns(self):
+        r = load("report_pass.json")
+        r["checks"]["seo_title"].update(result="na", score=None, evidence=[], note="")
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        self.assertTrue(any(w["path"] == "checks.seo_title.result" for w in iss.warnings))
+
+    def test_empty_owner_note_warns_and_does_not_fail(self):
+        r = load("report_pass.json")
+        r["owner_checklist"]["own_gsc_cobertura"]["note"] = ""
+        r["owner_checklist"]["own_bing_webmaster"]["note"] = "Abrir o Bing Webmaster Tools → Sites."
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        self.assertEqual(iss.errors, [])
+        self.assertTrue(any(w["path"] == "owner_checklist.own_gsc_cobertura.note" for w in iss.warnings))
+        self.assertFalse(any(w["path"] == "owner_checklist.own_bing_webmaster.note" for w in iss.warnings))
+
+
+class PendingIsTaggedButVerifyStaysStrict(unittest.TestCase):
+    def test_nulls_and_missing_actions_are_pending_errors(self):
+        r = load("report_pass.json")
+        r["checks"]["seo_title"].update(result=None, score=None)
+        r["indicators"]["ind_citabilidade"]["signal"] = None
+        r["actions"] = [a for a in r["actions"] if a["mode"] != "geo"]
+        r["checks"]["seo_status_http"].update(result="fail", score=0)
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        pending = {e["path"] for e in iss.errors if e.get("pending")}
+        self.assertIn("checks.seo_title.result", pending)
+        self.assertIn("indicators.ind_citabilidade.signal", pending)
+        self.assertIn("checks.seo_status_http", pending)  # R6, weight 10
+        self.assertEqual([e for e in iss.errors if not e.get("pending")], [])
+
+    def test_cli_still_fails_on_pending(self):
+        r = load("report_pass.json")
+        r["checks"]["seo_title"].update(result=None, score=None)
+        with tempfile.TemporaryDirectory() as d:
+            rp = Path(d) / "r.json"
+            rp.write_text(json.dumps(r), encoding="utf-8")
+            p = subprocess.run([sys.executable, "-I", str(SCRIPTS / "verify_report.py"), str(rp),
+                                "--rubric", str(DATA / "rubric_min.json")], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1)
 
 
 if __name__ == "__main__":

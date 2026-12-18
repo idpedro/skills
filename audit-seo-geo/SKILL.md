@@ -16,12 +16,13 @@ Script and reference paths below are relative to this skill's folder.
    - `geo` covers AI answers: "GEO", "AEO", "IA", "ChatGPT", "citado".
    - `both` applies when both are named or a full audit is asked for.
    - If the ask fits neither, ask one question.
+   - When the user asks how the site ranks or whether Google has indexed it, say that an external audit shows whether Google can crawl, index and present it; real index state, queries and positions live in Search Console (owner checklist).
    - When the user asks whether or how often the site is cited, say up front that GEO measures access and eligibility, not citations, and offer the prompt-tracking protocol in `reference/prompt-tracking.md` as the way to measure citations.
 
    Done when the mode is set.
 2. **Set the target.** Normalise the URL: add `https://` when only a domain is given; with no URL, use the site in the current directory. The evidence dir is the collector's default, `<system temp>/seo-audit/<host>/`, unless the user names one; `report.json` lives in it. The report is `./seo-geo-report-<host>.html`, unless the user names a path.
 3. **Collect.** Run `python3 scripts/collect.py <url> --out <dir> --max-pages 10`.
-   - When pages that matter for the site's type are missing from the sample, rerun with `--urls /a,/b`; these pages are added on top of the sample. By type: saas → pricing, a feature page, the docs home, a comparison or alternatives page; ecommerce → a category and a product; local → contact or locations; docs → a guide and an API reference page; blog/news → two recent articles; portfolio → two case pages.
+   - When pages that matter for the site's type are missing from the sample, rerun with `--urls /a,/b`, taking the paths from the home's navigation links in the first evidence rather than guessing; these pages are added on top of the sample, and the rerun rewrites the evidence dir, so read the new `evidence.md`. By type: saas → pricing, a feature page, the docs home, a comparison or alternatives page; ecommerce → a category and a product; local → contact or locations; docs → a guide and an API reference page; blog/news → two recent articles; portfolio → two case pages.
    - When `evidence.md` reports no headless render and the site may be `js_heavy`, the render checks become `unverifiable`. Tell the user that `pip install playwright && playwright install chromium` enables them; leave the install to them.
    - Read `evidence.md` in full; it opens with the flags, blockers first.
    - Open `evidence.json` or `pages/` only to quote a detail.
@@ -31,15 +32,20 @@ Script and reference paths below are relative to this skill's folder.
    - the features that turn on conditional checks: `js_heavy`, `multilingual`, `article_pages`, `has_video`, `has_structured_data`, `has_review_markup`, `has_ads_or_modals`, `faceted_or_paginated`, `paid_or_ugc_links`, `sitemap_relevant`, `large_site`, `has_documents`.
 
    The profile rules are in the mode file. Done when each choice has a one-line reason grounded in the evidence.
-5. **Scaffold.** Run `python3 scripts/scaffold_report.py <dir> --mode <mode> --profile-type <type> [--ymyl] [--features a,b] --site-name "<Name>"`. Non-applicable checks come prefilled as `na`, and each check carries a read-only `_rubric` hint with its weight and exclusion flag. Rerunning it after a profile change keeps what is already filled; `--fresh` starts over.
+5. **Scaffold.** Run `python3 scripts/scaffold_report.py <dir> --mode <mode> --profile-type <type> [--ymyl] [--features a,b] --site-name "<Name>"` (`multilingual` goes in `--features`). Non-applicable checks come prefilled as `na`, and each check carries a read-only `_rubric` hint with its weight and exclusion flag. Rerunning it after a profile change keeps what is already filled; `--fresh` starts over.
 6. **Evaluate.**
-   - Read the mode file in full (in parts if the read tool truncates): `reference/seo.md` for `seo`, `reference/geo.md` for `geo`, both for `both`. For `seo`, also read the blocks of `reference/seo-conditional.md` that the profile turns on. Then read `reference/popular.md` and `reference/report-schema.md`.
+   - Read the mode files:
+     - `seo`: `reference/seo.md`, `reference/seo-checks-crawl.md`, `reference/seo-checks-page.md`, and the blocks of `reference/seo-conditional.md` that the profile turns on;
+     - `geo`: `reference/geo.md`, which says which SEO blocks it inherits;
+     - `both`: all of the above.
+
+     Then read `reference/popular.md` and `reference/report-schema.md`.
    - Fill every check, indicator, popular item and owner item in `report.json`:
      - scored checks get a `result` with evidence quoted from the collector;
      - indicators get a `signal` and a quote, and never a score;
      - popular practices are worded as the file shows.
    - Write the actions last, from the failed and partial checks, ranked by weight × gap ÷ effort. At most 3 are `agora`.
-   - Write everything into one patch file that mirrors `report.json` and apply it with `python3 scripts/fill_report.py <dir>/report.json <patch.json>`. It merges entries by `id` and runs verify; send further patches the same way.
+   - Write everything into one patch file that mirrors `report.json` and apply it with `python3 scripts/fill_report.py <dir>/report.json <patch.json>`. It merges entries by `id`, runs verify, and lists what is still pending (null results, failed checks that need an action) without failing, so the checks can go in one patch and the actions in the next. Each check's `_rubric` hint names its source keys; `--list-sources` prints them all.
 
    Done when the scaffold has no `null` left.
 7. **Verify.**
@@ -67,7 +73,8 @@ Script and reference paths below are relative to this skill's folder.
 
 | File | When |
 |---|---|
-| `reference/seo.md`, `reference/geo.md` | Step 4 for the profile rules, step 6 in full, for the selected mode only. |
+| `reference/seo.md`, `reference/geo.md` | Step 4 for the profile rules; step 6 for judging, for the selected mode only. |
+| `reference/seo-checks-crawl.md`, `reference/seo-checks-page.md` | Step 6, SEO anchors (all of them in `seo`/`both`; only the inherited blocks in `geo`). |
 | `reference/seo-conditional.md` | Step 6, only the blocks whose feature or type the profile turned on. |
 | `reference/popular.md` | Step 6. |
 | `reference/report-schema.md` | Step 6: the `report.json` contract and good/bad action examples. |

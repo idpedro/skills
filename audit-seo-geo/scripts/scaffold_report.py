@@ -2,13 +2,15 @@
 """Create a report.json v3 skeleton from evidence.json and the rubric.
 
 Usage:
-  scaffold_report.py <evidence_dir> --mode seo|geo|both --profile-type <type> [--ymyl] [--multilingual]
-                     [--features js_heavy,has_video,...] --site-name "<Name>" [--language pt-BR]
+  scaffold_report.py <evidence_dir> --mode seo|geo|both --profile-type <type> [--ymyl]
+                     [--features multilingual,js_heavy,has_video,...] --site-name "<Name>" [--language pt-BR]
                      [--rubric reference/rubric.json] [--out report.json] [--fresh]
 
 Writes every check of the selected modes (inherited GEO gates once, under their SEO id),
 prefills non-applicable conditional checks as `na`, and leaves results empty (null) for the
-agent to fill. Each check carries a read-only `_rubric` hint (weight, exclusion, category).
+agent to fill. Each check carries a read-only `_rubric` hint (weight, exclusion, category, sources),
+each popular item one with weight and sources, and each owner item one with the rubric's label and
+`how` path. `--features multilingual` sets profile.multilingual; `--multilingual` is an alias.
 Indicators that do not apply to the profile are left out. Category and mode scores are never
 written; the renderer computes them.
 
@@ -29,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_report import (  # noqa: E402
     DEFAULT_RUBRIC, SKILL_DIR, applicable, indicator_defs, load_rubric, owner_defs,
-    popular_defs, required_check_ids, rubric_hint, seo_check_defs,
+    owner_hint, popular_defs, popular_hint, required_check_ids, rubric_hint, seo_check_defs,
 )
 
 NA_PREFIXES = ("Não se aplica ao perfil", "Not applicable to profile")
@@ -93,10 +95,10 @@ def build_report(rubric: dict, evidence: dict, *, mode: str, profile_type: str, 
     for iid, d in indicator_defs(rubric, modes).items():
         if applicable(d, profile):  # indicators outside the profile are left out, not marked
             report["indicators"][iid] = {"signal": None, "evidence": [], "note": ""}
-    for oid in owner_defs(rubric, modes):
-        report["owner_checklist"][oid] = {"note": ""}
-    for pid in popular_defs(rubric, modes):
-        report["popular"][pid] = {"result": None, "score": None, "evidence": [], "note": ""}
+    for oid, d in owner_defs(rubric, modes).items():
+        report["owner_checklist"][oid] = {"note": "", "_rubric": owner_hint(d)}
+    for pid, d in popular_defs(rubric, modes).items():
+        report["popular"][pid] = {"result": None, "score": None, "evidence": [], "note": "", "_rubric": popular_hint(d)}
     return report
 
 
@@ -165,8 +167,9 @@ def main() -> int:
     ap.add_argument("--mode", required=True, choices=["seo", "geo", "both"])
     ap.add_argument("--profile-type", required=True)
     ap.add_argument("--ymyl", action="store_true")
-    ap.add_argument("--multilingual", action="store_true")
-    ap.add_argument("--features", default="", help="comma-separated site features from rubric.json applies_when (js_heavy,has_video,...)")
+    ap.add_argument("--multilingual", action="store_true", help="alias of --features multilingual")
+    ap.add_argument("--features", default="", help="comma-separated site features from rubric.json applies_when "
+                    "(multilingual,js_heavy,has_video,...); multilingual also sets profile.multilingual")
     ap.add_argument("--site-name", required=True)
     ap.add_argument("--language", default="pt-BR")
     ap.add_argument("--rubric", default=str(DEFAULT_RUBRIC))
