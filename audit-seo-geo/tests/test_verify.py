@@ -271,3 +271,74 @@ class CorrectWordsAreNotBanned(unittest.TestCase):
     def test_correct_pt_words_are_not_flagged(self):
         for word in ("imagem", "imagens", "nuvem", "ordem"):
             self.assertNotIn(word, verify_mod.PT_BANNED)
+
+
+class LocaleCodesAreNotUnaccentedWords(unittest.TestCase):
+    """"ja" (Japanese) and "it" (Italian) are language codes, not Portuguese words missing an accent."""
+
+    def flagged(self, text):
+        return [p for p in verify_mod.diacritics_problems([text]) if p.startswith("unaccented")]
+
+    def test_codes_in_locale_context_are_not_flagged(self):
+        for text in (
+            "O hreflang aponta para en, ja, ko e it, todos recíprocos.",
+            "Há versões em pt-BR, en, ja e ko.",
+            "O idioma ja aparece no sitemap, mas não no menu.",
+            "A versão ja da página está no sitemap.",
+            "Os alvos hreflang (ja) não foram buscados.",
+            'O atributo hreflang="ja" está presente na home.',
+            "A página https://docs.exemplo.com/ja/guia/ responde 200, assim como /ja/ e /it/.",
+            "Locales encontrados: ja/ko/zh.",
+            "O código `ja` aparece no seletor de idiomas.",
+            "A página diz “ja disponível em breve” no topo.",
+            "Há links para JA e IT no rodapé.",
+        ):
+            self.assertEqual(self.flagged(text), [], text)
+
+    def test_real_unaccented_prose_is_still_flagged(self):
+        for text, word in (
+            ("O site ja e rápido, então nada a fazer.", "ja"),
+            ("Isso ja foi corrigido na home.", "ja"),
+            ("A página nao tem canonical.", "nao"),
+            ("Se voce abrir a página, verá o erro.", "voce"),
+            ("O hreflang está certo, mas ja existe outro problema.", "ja"),
+        ):
+            problems = self.flagged(text)
+            self.assertTrue(problems and word in problems[0], (text, problems))
+
+    def test_locale_codes_in_a_report_field_do_not_fail_r9(self):
+        r = load("report_pass.json")
+        r["checks"]["seo_title"]["note"] = "Os títulos das versões en, ja e it são únicos."
+        self.assertNotIn(9, rules_of(r)[0], rules_of(r)[1].errors)
+
+
+class UnderscoreKeysAreHints(unittest.TestCase):
+    def test_rubric_hint_and_underscore_entries_are_ignored(self):
+        r = load("report_pass.json")
+        r["_comment"] = "filled by an agent"
+        r["checks"]["seo_title"]["_rubric"] = {"weight": 6, "exclusion": False, "category": "seo_conteudo"}
+        r["checks"]["_note"] = "ignored"
+        r["popular"]["_note"] = {"x": 1}
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        self.assertEqual(iss.errors, [])
+        self.assertEqual(iss.warnings, [])
+
+    def test_disagreeing_hint_only_warns(self):
+        r = load("report_pass.json")
+        r["checks"]["seo_title"]["_rubric"] = {"weight": 9, "exclusion": True, "category": "seo_acesso"}
+        iss = verify_mod.verify(r, RUBRIC, SOURCES)
+        self.assertEqual(iss.errors, [])
+        self.assertTrue(any("seo_title._rubric" in w["path"] for w in iss.warnings), iss.warnings)
+
+
+class GatedIndicatorsAreNotRequired(unittest.TestCase):
+    def test_indicator_outside_profile_is_not_required(self):
+        rubric = copy.deepcopy(RUBRIC)
+        rubric["indicators"]["seo"].append({"id": "ind_reviews_produto", "label": "Reviews", "applies_to": ["ecommerce"]})
+        r = load("report_pass.json")  # portfolio
+        iss = verify_mod.verify(r, rubric, SOURCES)
+        self.assertEqual(iss.errors, [])
+        r["site"]["profile"]["type"] = "ecommerce"
+        r["checks"]["seo_product_schema"].update(result="unverifiable", evidence=[{"observed": "sem página de produto na amostra"}])
+        iss = verify_mod.verify(r, rubric, SOURCES)
+        self.assertTrue(any(e["path"] == "indicators.ind_reviews_produto" for e in iss.errors), iss.errors)

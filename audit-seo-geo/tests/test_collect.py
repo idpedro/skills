@@ -800,3 +800,144 @@ class LocaleAwareSampling(unittest.TestCase):
         sections, alternates = c.sitemap_sections(locs, f"{base}/")
         self.assertEqual(sorted(sections), ["_top", "blog", "docs"])
         self.assertEqual(alternates, [])
+
+
+class CollectV4Sampling(_Base):
+    """v4: --urls is additive, link quality separates JS-bound and #fragment links, nav links outside the sample."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.out = Path(cls.tmp.name) / "v4"
+        cls.ev = run_collect(cls.site.url, cls.out, "--max-pages", "3", "--urls", "/qa/spa,/qa/links",
+                             "--alt-host", f"localhost:{cls.site.port}")
+        cls.md = (cls.out / "evidence.md").read_text(encoding="utf-8")
+
+    # fix 1
+    def test_forced_urls_do_not_consume_max_pages(self):
+        s = self.ev["sampling"]
+        self.assertEqual([path_of(u) for u in s["forced"]], ["/qa/spa", "/qa/links"])
+        forced = {path_of(u) for u in s["forced"]}
+        alts = {path_of(u) for u in s["locale_alternates"][:1]}
+        regular = [path_of(p["url"]) for p in self.ev["pages"] if path_of(p["url"]) not in forced | alts]
+        self.assertEqual(len(regular), 3, regular)
+        self.assertEqual(regular[0], "/")
+
+    # fix 7
+    def test_js_bound_href_counted_separately(self):
+        q = self.page(self.ev, "/qa/spa")["link_quality"]
+        jb = q["js_bound_href"]
+        self.assertEqual(jb["count"], 5)
+        self.assertEqual(len(jb["examples"]), 5)
+        self.assertTrue(any(":href" in e and "item.url" in e for e in jb["examples"]), jb["examples"])
+        self.assertEqual(q["nohref_count"], 1)  # only the plain <a> without href or binding
+
+    def test_fragment_only_links_counted_separately(self):
+        q = self.page(self.ev, "/qa/spa")["link_quality"]
+        self.assertEqual(q["fragment_only"]["count"], 2)
+        self.assertEqual(q["fragment_only"]["examples"], ["#about", "#work"])
+        self.assertEqual(q["hash_only_count"], 1)  # bare "#" stays non-crawlable
+        links = self.page(self.ev, "/qa/links")["link_quality"]
+        self.assertEqual((links["hash_only_count"], links["fragment_only"]["count"], links["js_bound_href"]["count"]), (2, 0, 0))
+
+    # fix 5
+    def test_nav_links_outside_sample_checked(self):
+        n = self.ev["nav_link_check"]
+        self.assertFalse(n["capped"])
+        sampled = {path_of(u) for u in self.ev["pages_analyzed"]}
+        broken = {path_of(b["url"]): b for b in n["broken"]}
+        self.assertIn("/vs-matomo", broken)
+        self.assertEqual(broken["/vs-matomo"]["status"], 404)
+        self.assertEqual(path_of(broken["/vs-matomo"]["from"]), "/")
+        self.assertFalse(sampled & set(broken))
+        self.assertGreaterEqual(n["checked"], 2)
+        # targets already fetched by internal_link_checks are reused, not fetched twice
+        nav_probes = {path_of(p["url"]) for p in self.ev["probes"] if p["purpose"] == "nav-link"}
+        self.assertFalse(nav_probes & {path_of(r["url"]) for r in self.ev["internal_link_checks"]["results"]})
+
+    # fix 6 (negative): fixture sitemap lastmods differ, no shared dateModified
+    def test_no_identical_dates_on_varied_site(self):
+        self.assertIsNone(self.ev["dates"]["identical_across_pages"])
+
+    # fix 9
+    def test_evidence_md_mentions_new_fields(self):
+        self.assertIn("forced", self.md)
+        self.assertIn("Nav links outside the sample", self.md)
+        self.assertIn("js-bound", self.md)
+
+
+class CollectV4BigNav(unittest.TestCase):
+    """A nav longer than the per-page link cap: nav links still count as inbound, and the nav check is capped at 30."""
+
+    @classmethod
+    def setUpClass(cls):
+        with FixtureSite(big_nav=True) as site, tempfile.TemporaryDirectory() as tmp:
+            cls.ev = run_collect(site.url, Path(tmp) / "o", "--max-pages", "25", "--alt-host", f"localhost:{site.port}")
+
+    def test_pages_linked_from_nav_are_not_orphans(self):
+        orphans = {path_of(u) for u in self.ev["orphans"]["possible_orphans"]}
+        self.assertFalse({p for p in orphans if p.startswith("/tools/")}, orphans)
+        self.assertIn("/jobs/engineer", orphans)  # still a hint for pages no sampled page links to
+
+    def test_nav_link_check_capped(self):
+        n = self.ev["nav_link_check"]
+        self.assertTrue(n["capped"])
+        self.assertEqual(n["checked"], 30)
+        self.assertTrue(all(b["status"] == 404 for b in n["broken"]))
+        nav_probes = [p for p in self.ev["probes"] if p["purpose"] == "nav-link"]
+        self.assertTrue(nav_probes)
+        self.assertLessEqual(len(nav_probes), 30)
+        self.assertTrue(all(p["method"] == "HEAD" for p in nav_probes))
+        self.assertEqual(self.ev["cost"]["probes"], len(self.ev["probes"]))
+
+
+class CollectV4HostAndDates(unittest.TestCase):
+    """Target host redirects to the canonical host; every page carries the same build-time date."""
+
+    STAMP = "2026-12-01T00:00:00Z"
+
+    @classmethod
+    def setUpClass(cls):
+        with FixtureSite(sitemap_alt=True, sitemap_extra=["/old-url"], build_stamp=cls.STAMP) as site, \
+                tempfile.TemporaryDirectory() as tmp:
+            cls.ev = run_collect(f"http://localhost:{site.port}", Path(tmp) / "o", "--max-pages", "10")
+
+    # fix 4
+    def test_sitemap_redirect_only_when_that_url_redirects(self):
+        red = {path_of(u) for u in self.ev["sitemap"]["sample_issues"]["redirected"]}
+        self.assertNotIn("/", red)  # the redirect belonged to the localhost target, not the sitemap URL
+        self.assertIn("/old-url", red)
+
+    # fix 6
+    def test_identical_modified_date_across_pages(self):
+        same = self.ev["dates"]["identical_across_pages"]
+        self.assertIsNotNone(same)
+        self.assertEqual(same["value"], self.STAMP)
+        self.assertGreaterEqual(same["pages"], 3)
+        self.assertEqual(same["source"], "article:modified_time, dateModified")  # /blog/post-1 has JSON-LD, the rest the meta
+
+
+class MetaRefreshMobile(unittest.TestCase):
+    # fix 2
+    def test_mobile_parity_follows_root_meta_refresh(self):
+        with FixtureSite(root_refresh=True) as site, tempfile.TemporaryDirectory() as tmp:
+            ev = run_collect(site.url, Path(tmp) / "o", "--max-pages", "3", "--alt-host", f"localhost:{site.port}")
+        m = ev["mobile"]
+        self.assertEqual(path_of(m["url"]), "/docs/start")
+        self.assertEqual(m["differences"], [])
+        self.assertEqual(m["meta_refresh_followed"]["target"], "/docs/start")
+
+
+class DefaultOutDir(unittest.TestCase):
+    # fix 8
+    def test_default_out_dir_uses_system_temp(self):
+        with FixtureSite() as site, tempfile.TemporaryDirectory() as tmp:
+            env = {k: v for k, v in os.environ.items() if k != "CRUX_API_KEY"}
+            env["TMPDIR"] = tmp
+            proc = subprocess.run([sys.executable, str(COLLECT), site.url, "--max-pages", "1", "--bot-pages", "0",
+                                   "--timeout", "5", "--no-headless"], capture_output=True, text=True, timeout=300, env=env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue((Path(tmp) / "seo-audit" / "127.0.0.1" / "evidence.json").exists(), proc.stdout)
+        helptext = subprocess.run([sys.executable, str(COLLECT), "--help"], capture_output=True, text=True).stdout
+        self.assertNotIn("/tmp/opencode", helptext)
+        self.assertNotIn("/tmp/opencode", COLLECT.read_text(encoding="utf-8"))

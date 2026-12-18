@@ -2,7 +2,8 @@
 """Render report.json v3 into report.html + metodologia.html (self-contained, pt-BR UI).
 
 Scoring (Lighthouse-like, design-v3):
-  category = round(100 * sum(weight * score) / sum(weight)) over checks with a numeric score;
+  category = round(100 * sum(weight * score) / sum(weight)) over checks with a numeric score, shown as 100
+  only when every scored check passes (a partial or failed check caps the display at 99);
   a failed exclusion check caps its category and its mode at scale.exclusion_cap (49) and flags the mode "Bloqueio";
   mode = weighted mean of its category scores (category weights from the rubric);
   coverage = scored weight / applicable weight; below scale.provisional_coverage the score is provisional;
@@ -157,11 +158,17 @@ def normalize_sources(data) -> dict:
 
 
 def applicable(item: dict, profile: dict) -> bool:
-    """Same rule as verify_report.py: "all", the site type, or the flags ymyl / multilingual."""
+    """Same rule as verify_report.py: applies_when names a required feature; applies_to holds
+    "all", the site type, or the flags ymyl / multilingual."""
+    feats = set(profile.get("features") or [])
+    feats |= {flag for flag in ("ymyl", "multilingual") if profile.get(flag)}
+    when = item.get("applies_when")
+    if when and when not in feats:
+        return False
     at = item.get("applies_to") or ["all"]
     if "all" in at or profile.get("type") in at:
         return True
-    return any(profile.get(flag) and flag in at for flag in ("ymyl", "multilingual"))
+    return any(flag in feats and flag in at for flag in ("ymyl", "multilingual"))
 
 
 def popular_mode(item: dict) -> str | None:
@@ -233,6 +240,16 @@ def weighted(items: list[dict]):
     return 100 * sum(c["weight"] * c["score"] for c in scored) / total
 
 
+def display_score(raw, items: list[dict]) -> int | None:
+    """Round half up, but show 100 only when every scored item fully passes; otherwise at most 99."""
+    if raw is None:
+        return None
+    score = half_up(raw)
+    if score >= 100 and any(c["score"] is not None and c["score"] < 1 for c in items):
+        return 99
+    return score
+
+
 def coverage(items: list[dict]):
     applicable_w = sum(c["weight"] for c in items if c["result"] != "na")
     scored_w = sum(c["weight"] for c in items if c["result"] != "na" and c["score"] is not None)
@@ -263,7 +280,7 @@ def compute(report: dict, rubric: dict) -> dict:
                             category_name=cat.get("name", cat["id"]), from_mode=defn.get("_mode", mode))
                 items.append(item)
             raw = weighted(items)
-            raw_i = None if raw is None else half_up(raw)
+            raw_i = display_score(raw, items)
             capped = any(i["exclusion"] and i["result"] == "fail" for i in items)
             score = None if raw_i is None else (min(raw_i, cap) if capped else raw_i)
             cats.append({
@@ -274,7 +291,7 @@ def compute(report: dict, rubric: dict) -> dict:
             flat.extend(items)
         scored_cats = [c for c in cats if c["score"] is not None]
         tw = sum(c["weight"] for c in scored_cats)
-        mraw = half_up(sum(c["weight"] * c["score"] for c in scored_cats) / tw) if tw else None
+        mraw = display_score(sum(c["weight"] * c["score"] for c in scored_cats) / tw, flat) if tw else None
         cov = coverage(flat)
         blocking = [i for i in flat if i["exclusion"] and i["result"] == "fail"]
         mscore = min(mraw, cap) if (blocking and mraw is not None) else mraw
@@ -296,7 +313,7 @@ def compute(report: dict, rubric: dict) -> dict:
         item["mode"] = pm
         pop_items.append(item)
     praw = weighted(pop_items)
-    pscore = None if praw is None else half_up(praw)
+    pscore = display_score(praw, pop_items)
     popular = {"name": (rubric.get("popular") or {}).get("name", "Práticas populares"),
                "score": pscore, "band": band_for(pscore, bands), "coverage": coverage(pop_items), "checks": pop_items}
     # indicators and owner checklist: no score
@@ -900,7 +917,7 @@ def build_methodology_html(model: dict, rubric: dict, sources: dict, css: str, r
          "Itens que não se aplicam ao tipo de site, ou que não puderam ser verificados, ficam fora da conta."),
         ("Peso", "Os pesos vão de 1 a 10. Falhas que tiram a página do índice ou do resultado pesam de 8 a 10; os demais "
          "itens de núcleo, de 4 a 7; os condicionais, que só valem para alguns tipos de site, de 1 a 3."),
-        ("Nota da categoria", "100 × soma de (peso × resultado) ÷ soma dos pesos verificados, arredondada."),
+        ("Nota da categoria", "100 × soma de (peso × resultado) ÷ soma dos pesos verificados, arredondada. A nota 100 só aparece quando todas as verificações pontuadas passam; com uma parcial ou reprovada, o máximo é 99."),
         (f"Teto de {cap}", f"Se um item de exclusão falhar, a categoria e o modo ficam limitados a {cap} e o modo mostra “Bloqueio”: "
          "não adianta acertar o resto se a página não pode aparecer."),
         ("Nota do modo", "Média das categorias, ponderada pelo peso de cada categoria. SEO e GEO nunca são somados."),

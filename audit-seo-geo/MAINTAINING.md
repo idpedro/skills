@@ -27,7 +27,7 @@ A check carries `spec_ids`. Its tier decides how it enters the report:
 ## Layout
 
 - `SKILL.md`: the steps and the judgement essentials (always loaded).
-- `reference/seo.md`, `geo.md`, `popular.md`: loaded per mode. Profile rules, anchors and evidence locations.
+- `reference/seo.md`, `geo.md`, `popular.md`: loaded per mode. Profile rules, anchors and evidence locations. `seo-conditional.md` holds the SEO anchors gated by a rare feature or a site type; keep `seo.md` small enough for one read by moving rare checks there, not common ones.
 - `reference/rubric.json`, `sources.json`: machine data. Category weights, check weights, flags, labels, source URLs.
 - `scripts/collect.py`: the evidence. `scaffold_report.py`: the skeleton per mode and profile. `verify_report.py`: the 10-rule gate. `render_report.py`: Lighthouse-style scoring, the HTML and the handoff prompt.
 - `assets/report.css`: the layout, built only from the design tokens in its `:root` block. Those tokens are the owner's site design system, so keep them.

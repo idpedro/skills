@@ -379,3 +379,75 @@ class VerifyGate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HundredMeansEverythingPassed(unittest.TestCase):
+    """A partial result must never round up to a displayed 100."""
+
+    def all_pass(self):
+        rep = report()
+        for c in rep["checks"].values():
+            if c["result"] != "na":
+                c.update(result="pass", score=1)
+        for p in rep["popular"].values():
+            p.update(result="pass", score=1)
+        return rep
+
+    def cat(self, model, mode, cid):
+        return next(c for c in model["modes"][mode]["categories"] if c["id"] == cid)
+
+    def test_all_pass_shows_100(self):
+        m = R.compute(self.all_pass(), rubric())
+        self.assertEqual(self.cat(m, "seo", "seo_conteudo")["score"], 100)
+        self.assertEqual(m["modes"]["seo"]["score"], 100)
+        self.assertEqual(m["popular"]["score"], 100)
+
+    def test_partial_that_rounds_to_100_shows_99(self):
+        rep = self.all_pass()
+        # seo_conteudo: (7 + 5*0.99) / 12 = 99.58 -> would round to 100
+        rep["checks"]["seo_links"].update(result="partial", score=0.99)
+        rep["popular"]["pop_howto"].update(result="partial", score=0.99)
+        m = R.compute(rep, rubric())
+        self.assertEqual(self.cat(m, "seo", "seo_conteudo")["score"], 99)
+        # mode: (100*30 + 100*20 + 99*15) / 65 = 99.77 -> would round to 100
+        self.assertEqual(m["modes"]["seo"]["score"], 99)
+        self.assertEqual(m["popular"]["score"], 99)
+
+    def test_unverifiable_does_not_block_100(self):
+        rep = self.all_pass()
+        rep["checks"]["seo_links"].update(result="unverifiable", score=None)
+        m = R.compute(rep, rubric())
+        self.assertEqual(self.cat(m, "seo", "seo_conteudo")["score"], 100)
+
+    def test_exclusion_cap_still_49(self):
+        rep = self.all_pass()
+        rep["checks"]["seo_robots"].update(result="fail", score=0)
+        m = R.compute(rep, rubric())
+        self.assertEqual(self.cat(m, "seo", "seo_acesso")["score"], 49)
+        self.assertEqual(m["modes"]["seo"]["score"], 49)
+
+    def test_underscore_hints_do_not_change_scores(self):
+        base = R.compute(report(), rubric())
+        rep = report()
+        rep["_comment"] = "x"
+        for c in rep["checks"].values():
+            c["_rubric"] = {"weight": 1, "exclusion": False, "category": "x"}
+        m = R.compute(rep, rubric())
+        for mode in ("seo", "geo"):
+            self.assertEqual(m["modes"][mode]["score"], base["modes"][mode]["score"])
+
+
+class ApplicableHonoursFeatures(unittest.TestCase):
+    """render must gate items by applies_when exactly like verify does."""
+
+    def test_applies_when_requires_feature(self):
+        R = load_render()
+        item = {"applies_to": ["all"], "applies_when": "has_video"}
+        self.assertFalse(R.applicable(item, {"type": "blog", "features": []}))
+        self.assertTrue(R.applicable(item, {"type": "blog", "features": ["has_video"]}))
+
+    def test_type_and_flags_still_work(self):
+        R = load_render()
+        self.assertTrue(R.applicable({"applies_to": ["docs"]}, {"type": "docs"}))
+        self.assertFalse(R.applicable({"applies_to": ["docs"]}, {"type": "blog"}))
+        self.assertTrue(R.applicable({"applies_to": ["ymyl"]}, {"type": "blog", "ymyl": True}))

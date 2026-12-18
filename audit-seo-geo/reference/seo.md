@@ -10,6 +10,8 @@ Scores how well Google and Bing can fetch, render, index and present the site, f
 - **Intent.** A restriction the owner asked for (staging, private section, opt-out) is not a defect: record `pass` with a note, and keep it out of actions.
 - **Exclusion checks** (`exclusion: true`) cap their category at 49 when they fail. Fail them only on clear evidence; when evidence is ambiguous, use `partial` or `unverifiable` and say what would settle it.
 - **Spam category.** Fail only on an unambiguous, quotable pattern. Suspicion goes in the note with `pass` or `partial`.
+- **Staging and local targets** (localhost, a private IP, a `staging.`/`preview.` host, or the user says so). Audit the build, not its exposure: `noindex`, robots blocks and auth there are intended (`pass` with a note), and what the environment cannot show (HTTPS, the production host, CrUX, Search Console) is `unverifiable`. Say in the summary which results will change in production.
+- **Redirect-stub root.** When the root only redirects (HTTP or meta refresh) to a locale or section, judge home-level checks (title, H1, site name, favicon, structured data) on `evidence.effective_home`; the stub itself is judged only in `seo_redirects`.
 
 ## Profile
 
@@ -48,15 +50,17 @@ Eligibility comes first (spec P1: only what can be fetched, rendered and indexed
 
 ## Checks
 
+Checks gated by a rare feature or a site type (`paid_or_ugc_links`, `large_site`, `has_video`, `has_review_markup`, `has_ads_or_modals`, `faceted_or_paginated`; ecommerce, portfolio, news, local) are anchored in `seo-conditional.md`. Read that file's blocks when the profile turns one on.
+
 Each block: what to look at in the evidence, where it lives (`Evidence:`), then the anchors, then the usual false positives (FP). `Evidence:` names `evidence.md` section headings as `§ Heading` and `evidence.json` paths for quoting (`pages[]` = every sampled page); a part marked `unverifiable` or read from `pages/` is not in the collector output.
 
 ### Acesso e indexação
 
 **`seo_status_http`** · SEO-01, 11 · W10 · exclusion
 - Look at: final status of the home and of each sampled indexable URL; where redirects land; any 5xx or 429 and its Retry-After; whether a failed fetch was retried.
-- Evidence: `§ Pages` (st), `§ Flags`, `§ Site` (Root, Plain http), `§ Page anomalies` (redirects, Retry-After) · `pages[].status`, `pages_failed`, `pages[].retry_after`, `http_root`, `root_response_ms`
+- Evidence: `§ Pages` (st), `§ Flags`, `§ Site` (Root, Plain http), `§ Page anomalies` (redirects, Retry-After) · `pages[].status`, `pages_failed`, `pages[].retry_after`, `http_root`, `root_response_ms`; navigation links outside the sample: `nav_link_check.broken`
 - Pass: every indexable URL ends in 200 and no 5xx/429 appears.
-- Partial 0.5: a single 5xx/429 that cleared on retry, or a 4xx on one secondary indexable page.
+- Partial 0.5: a single 5xx/429 that cleared on retry, or a 4xx on one secondary indexable page, or a header/footer navigation link answering 4xx (`nav_link_check.broken`).
 - Fail: the home or a page meant to rank ends in 4xx/5xx or redirects into an error page; 5xx/429 persists on retry; 4xx used to throttle bots.
 - FP: removed content answering 404 is correct; one-off network timeouts from the collector. Latency is reported, not scored (the spec sets no threshold). Recurrence is owner-only (`own_seo_logs_googlebot`).
 
@@ -188,11 +192,12 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 
 **`seo_links_rastreaveis`** · SEO-27 · W7
 - Look at: navigation elements without a real `href` (`onclick`, `javascript:`, `<span href>`, `<div>` links, `#` as navigation); SPA routing without the History API.
-- Evidence: `§ Page signals` (nohref/js/hash/empty/generic) · `pages[].link_quality.{nohref_count,javascript_count,hash_only_count,onclick_count,samples}`; SPA routing without the History API is read from `pages/`
+- Evidence: `§ Page signals` (nohref/js/hash/empty/generic) · `pages[].link_quality.{nohref_count,javascript_count,hash_only_count,onclick_count,samples,js_bound_href,fragment_only}`; SPA routing without the History API is read from `pages/`
 - Pass: all navigation uses `<a href="real URL">`.
 - Partial 0.5: secondary navigation (filters, "more" buttons, footer) uses non-crawlable links while the main navigation is fine.
 - Fail: the main navigation or the links to key pages are not `<a href>`.
-- FP: buttons for in-page actions (open menu, add to cart) are not navigation.
+- Links whose URL lives only in a framework binding (`:href`, `x-bind:href`, `v-bind:href`, `ng-href`; `link_quality.js_bound_href`) count as non-crawlable in the raw HTML; when `js_heavy` and the headless render shows a real `href`, judge the rendered links.
+- FP: buttons for in-page actions (open menu, add to cart) are not navigation. `#section` links on a single-page site jump within the page (`link_quality.fragment_only`); they are not missing navigation when the site has no other URLs to reach.
 
 **`seo_orfas`** · SEO-28 · W5
 - Look at: sitemap URLs (≤ 30, stratified) against the internal links found on the crawled pages (sample plus depth-limited link graph); for sites with ≤ ~50 URLs the full set is affordable.
@@ -200,7 +205,7 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 - Pass: every sampled sitemap URL receives at least one internal link.
 - Partial 0.5: a few "possible orphans", stated as possible because the link graph is a sample.
 - Fail: key pages (products, services, main articles) receive no internal link anywhere in the crawl.
-- FP: the sample cannot prove orphanhood on large sites; call them "possíveis órfãs". Paginated archives may link deep pages beyond the crawl depth.
+- FP: the sample cannot prove orphanhood on large sites; call them "possíveis órfãs". Paginated archives may link deep pages beyond the crawl depth. A page linked from the header, footer or menu is reachable; the collector counts those links.
 
 **`seo_ancoras`** · SEO-29 · W4
 - Look at: anchor texts of internal links: empty, generic ("clique aqui", "saiba mais", "leia mais"), very long; image links and their `alt`.
@@ -210,14 +215,6 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 - Fail: most internal links to key pages are empty or generic.
 - FP: a generic "saiba mais" next to a descriptive heading link to the same URL is fine. Keyword-stuffed anchors belong to `seo_stuffing`.
 
-**`seo_rel_links`** · SEO-30 · W2 · `paid_or_ugc_links`
-- Look at: `rel` on affiliate, sponsored and user-generated outbound links; `nofollow` on internal links.
-- Evidence: `§ Page signals` (ext rel tot/nf/sp/ugc/none) · `pages[].external_rel.{total,nofollow,sponsored,ugc,no_rel,sample_no_rel}`, `internal_nofollow`
-- Pass: paid links carry `sponsored` (or `nofollow`), UGC links carry `ugc` (or `nofollow`); internal links are followed.
-- Partial 0.5: some paid or UGC links lack `rel`, or `nofollow` on some internal links.
-- Fail: affiliate or sponsored links systematically without `rel`, or `nofollow` on the main internal navigation.
-- FP: editorial outbound links need no `rel`.
-
 **`seo_sitemap`** · SEO-33, 34, 35, 36 · W3 · `sitemap_relevant`
 - Look at: whether a sitemap is discoverable (`Sitemap:` line in robots.txt with an absolute URL, or the standard path); status, UTF-8, absolute escaped URLs, ≤ 50 MB / 50,000 URLs per file, index for more, children under the index's directory; a stratified sample of 10–20 entries: status, redirect, `noindex`, canonical; `lastmod` format (W3C Datetime) and whether it tracks real changes (not all equal to the generation date; compare 5 entries with the page's date or Last-Modified); IndexNow key file if the owner says the site uses IndexNow.
 - Evidence: `§ Sitemap`, `§ robots.txt` · `sitemap.{status,url_count,is_index,checks,hygiene,lastmod_invalid,all_same_lastmod,sample_issues,duplicate_urls}`, `robots.sitemaps`; the IndexNow key file is not probed (owner-only)
@@ -225,14 +222,6 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 - Partial 0.5: dirty entries (redirects, 404, `noindex`, non-canonical) in the sample, or every `lastmod` equal to the generation time. Partial 0.75: sitemap valid but not declared in robots.txt and not at a standard path.
 - Fail: a site that needs one (large, new, news) has none; or the sitemap returns non-200 or is invalid XML.
 - FP: `priority` and `changefreq` are ignored (see `pop_sitemap_priority`). A small site without a sitemap is `na`.
-
-**`seo_orcamento_rastreio`** · SEO-37 · W2 · `large_site`
-- Look at: a conditional GET with the page's ETag or Last-Modified (does it return 304?); soft 404s and redirect chains in the sample.
-- Evidence: `§ Site` (Conditional GET), `§ Flags` · `conditional_get.{validators,status,supports_304}` (home only), `soft404`, `pages[].redirect_types.chain_length`; real crawl-budget data (logs) is owner-only
-- Pass: 304 supported; no soft 404s; short chains.
-- Partial 0.5: no 304 support, the rest fine.
-- Fail: soft 404s and long chains in volume.
-- FP: the owner's Crawl Stats are the real measure (`own_seo_logs_googlebot`).
 
 ### Internacional
 
@@ -242,7 +231,7 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 - Pass: own URLs, reciprocal valid cluster, self-canonical per language.
 - Partial 0.5: missing self-reference, methods that disagree with each other, or one non-reciprocal pair.
 - Fail: languages share one URL (parameter or cookie), hreflang mostly non-reciprocal or invalid, or translated versions canonical to another language.
-- FP: `x-default` is optional. Declaring hreflang in both HTML and sitemap is fine when they agree: Google calls the methods equivalent and allows using them together ("no benefit", but no harm). `<html lang>` is not used by Google for language detection (see `pop_meta_geo`); report it as accessibility only.
+- FP: `x-default` is optional. A version whose title, description or H1 stayed in another language is a translation gap, not a broken cluster: quote it in the note and in `seo_title` or `seo_meta_description`. Declaring hreflang in both HTML and sitemap is fine when they agree: Google calls the methods equivalent and allows using them together ("no benefit", but no harm). `<html lang>` is not used by Google for language detection (see `pop_meta_geo`); report it as accessibility only.
 
 **`seo_idioma_redirect`** · SEO-39 · W2 · `multilingual`
 - Look at: the home fetched without and with several Accept-Language values; links to switch language or region.
@@ -304,11 +293,11 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 
 **`seo_datas`** · SEO-48 · W3 · `article_pages`
 - Look at: visible, labelled publish and update dates on article, news and review pages; `datePublished`/`dateModified` in JSON-LD; time zone; future dates; dates in `<time>`.
-- Evidence: `§ Dates, authors and trust` · `pages[].dates.{visible,date_published,date_modified,last_modified_header,sitemap_lastmod,issues}`, `pages[].{time_count,time_datetimes}`
+- Evidence: `§ Dates, authors and trust` · `pages[].dates.{visible,date_published,date_modified,last_modified_header,sitemap_lastmod,issues}`, `pages[].{time_count,time_datetimes}`; one shared value across pages: `dates.identical_across_pages`
 - Pass: visible dates match the markup, with time zone, none in the future.
-- Partial 0.5: visible date without markup, or markup without a visible date, or no time zone. Partial 0.25: visible date and markup disagree.
+- Partial 0.5: visible date without markup, or markup without a visible date, or no time zone, or every article carries the same modified date (the build time, `dates.identical_across_pages`) while their content is clearly of different ages. Partial 0.25: visible date and markup disagree.
 - Fail: future dates, or dates that change on every load or match today's date on old content (artificial refresh).
-- FP: evergreen landing pages need no date.
+- FP: evergreen landing pages need no date. Docs that state currency with a version ("Astro v5", "API 2024-10") instead of a date carry the signal through the version; judge the version marker.
 
 ### Imagens e vídeo
 
@@ -328,22 +317,6 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 - Fail: a declared image or a structured-data image returns an error or is blocked.
 - FP: none declared on utility pages is fine; judge key pages.
 
-**`seo_imagens_descoberta`** · SEO-52 · W2 · ecommerce, portfolio, news
-- Look at: image entries in the sitemap for hard-to-discover images; CDN image hosts reachable and not blocked; `ImageObject` with `contentUrl` plus one of `creator`, `creditText`, `copyrightNotice`, `license` when licensing matters.
-- Evidence: `§ Sitemap` (image entries), `§ Structured data` · `sitemap.image_entries`, `pages[].jsonld.nodes` (ImageObject), `pages[].resource_urls.images` (CDN hosts)
-- Pass: key images discoverable through HTML or sitemap and reachable; licence data where the owner sells or licenses images.
-- Partial 0.5: images loaded only by JS without sitemap entries.
-- Fail: the image CDN is blocked by its own robots.txt.
-- FP: licence metadata is only needed when the owner wants the "Licensable" badge.
-
-**`seo_video`** · SEO-53 · W8 · exclusion · headless · `has_video`
-- Look at: whether the video is the main content of its own page; presence in the rendered DOM without a click; thumbnail reachable, ≥ 60×30 px, same URL across metadata; `VideoObject` with `name`, `thumbnailUrl`, `uploadDate`.
-- Evidence: `§ Page anomalies` (video) · `pages[].video.{video_tags,embeds,jsonld_videoobject}`; presence after render and thumbnail size are not collected: read `pages/`, otherwise `unverifiable`
-- Pass: watch page with the video in the rendered HTML and a complete `VideoObject` with a valid thumbnail.
-- Partial 0.5: `VideoObject` missing a required property or no dedicated watch page.
-- Fail: no valid thumbnail, or the video loads only after a click (not eligible for video features).
-- FP: a background or decorative video is not "video content"; mark `na`.
-
 ### Dados estruturados
 
 **`seo_schema_politicas`** · SEO-54 · W8 · exclusion · `has_structured_data`
@@ -362,14 +335,6 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 - Fail: the main type of a key page misses a required property.
 - FP: types with no Google feature (`Person`, `WebPage`) have no required set here; recommended properties are never failures.
 
-**`seo_schema_reviews`** · SEO-56 · W8 · exclusion · `has_review_markup`
-- Look at: `Review`/`AggregateRating` on `LocalBusiness` or `Organization` about the site's own business (self-serving), ratings imported from other sites, ratings not visible on the page.
-- Evidence: `§ Structured data` · `pages[].structured_data.self_serving_review`, `pages[].jsonld.nodes`; whether the ratings are visible on the page is read from `pages/`
-- Pass: reviews are visible, from real users, about a product or item, not self-serving.
-- Partial 0.5: ratings marked up but not visible on the page.
-- Fail: self-serving stars on `LocalBusiness`/`Organization` (including third-party widgets), or aggregated ratings from other sites.
-- FP: product reviews collected on the site itself are allowed.
-
 ### Experiência de página
 
 **`seo_cwv`** · SEO-57 · W6
@@ -379,14 +344,6 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 - Partial 0.5: any metric in "needs improvement" (LCP ≤ 4 s, INP ≤ 500 ms, CLS ≤ 0.25).
 - Fail: any metric poor (LCP > 4 s, INP > 500 ms, CLS > 0.25).
 - No field data → `unverifiable`, and point to `own_seo_cwv_campo`. Lab scores (Lighthouse) are never the result; quote them in the note at most.
-
-**`seo_intersticios`** · SEO-58 · W2 · headless · `has_ads_or_modals`
-- Look at: a phone-sized render on load: modals, interstitials, ads covering the main content; how much of the first screen is content.
-- Evidence: not collected without headless; read `pages/` for dialog, modal and ad markup and `headless.pages[]`; otherwise `unverifiable`
-- Pass: content visible on load; banners small and dismissible.
-- Partial 0.5: a dismissible modal covering the content on load.
-- Fail: ads or interstitials dominate the first screen or block access to the content.
-- FP: legally required cookie consent and age gates are acceptable when they are small or required.
 
 ### Spam e manipulação
 
@@ -437,40 +394,6 @@ Each block: what to look at in the evidence, where it lives (`Evidence:`), then 
 - Partial 0.5: suspicious third-party scripts from unknown hosts with no other sign.
 - Fail: a Safe Browsing flag, or visible injected content or malicious redirects.
 - FP: common analytics, tag managers, chat widgets and CDNs.
-
-### Específicos do tipo de site
-
-**`seo_facetas_paginacao`** · SEO-32, 89, 90, 91 · W3 · `faceted_or_paginated`
-- Look at: filter, sort, calendar and internal-search links reachable by `<a href>` (do they multiply without end?); an invented empty filter combination and a page number past the last (status); whether facets meant to stay out are disallowed in robots.txt, with `&` as the separator; each paginated page with its own URL, `<a href>` links and self-canonical; "load more" and infinite scroll backed by crawlable page links; product variants with their own URLs.
-- Evidence: `§ Page anomalies` (head extras) · `pages[].{links.internal_paths_all,head_extras.{rel_next,rel_prev}}`; links are read from `pages/`. The invented empty-filter and past-last-page probes are not run, so those parts are `unverifiable`
-- Pass: bounded URL space, 404 for empty or out-of-range, crawlable pagination with self-canonicals.
-- Partial 0.5: pagination canonicalised to page 1, or "load more" without page links, or facets crawlable but bounded.
-- Fail: infinite calendar or filter combinations reachable by links, or empty combinations answering 200.
-- FP: `rel=next/prev` is not needed (see `pop_rel_next_prev`).
-
-**`seo_categorias_vazias`** · SEO-92 · W2 · ecommerce
-- Look at: category pages with zero products or only boilerplate; their indexability.
-- Evidence: `§ Pages` (words, JSON-LD), `§ Page signals` (robots) · read category pages in `pages/`
-- Pass: empty categories are `noindex` or 404; categories have their own useful text or listing.
-- Partial 0.5: a few empty categories indexable.
-- Fail: many empty categories indexable and linked.
-- FP: unique product descriptions are not required by Google; judge emptiness, not originality.
-
-**`seo_nap_local`** · SEO-94 · W8 · exclusion · local
-- Look at: visible business name, address, phone and hours against `LocalBusiness` (most specific subtype, hours format).
-- Evidence: `§ Structured data`, `§ Text and content` · `pages[].jsonld.nodes` (LocalBusiness), visible name, address, phone and hours in `pages/`
-- Pass: visible NAP and hours match the markup.
-- Partial 0.5: generic `LocalBusiness` where a subtype exists, or hours missing from markup.
-- Fail: markup NAP differs from the visible NAP, or `LocalBusiness` without `address`.
-- FP: consistency across external directories is not checked (not a documented rule).
-
-**`seo_news`** · SEO-95, 96 · W8 · exclusion · news
-- Look at: bylines and dates on articles; author pages and `author.url`; publisher, company and contact information; ad density against content; sponsored content disclosed; opinion labelled; headline consistent with `<title>`, no date in the title.
-- Evidence: `§ Dates, authors and trust` · `pages[].{author_signals,trust_links,dates}`; ad density and sponsorship labels are read from `pages/`
-- Pass: all transparency elements present; ads secondary; sponsorship and opinion labelled.
-- Partial 0.5: author pages or contact missing, or opinion unlabelled.
-- Fail: no bylines or dates, or ads exceed the content, or undisclosed sponsorship.
-- FP: the Google News policy pages could not be re-verified (404 in the research); say so in the note.
 
 ## Indicators (judgement, no score)
 

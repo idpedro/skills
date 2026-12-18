@@ -155,7 +155,7 @@ For every operator check, quote the effective robots.txt group and the result fo
 - Pass: time-sensitive pages show a date.
 - Partial 0.5: date only in markup, not visible. Partial 0.25: visible date older than the facts it presents as current.
 - Fail: time-sensitive pages without any date.
-- FP: evergreen pages need no date; mark them out of the sample for this check.
+- FP: evergreen pages need no date; leave them out of the sample for this check. When no sampled page is time-sensitive, the result is `na` (nothing to judge), not `unverifiable`. On docs, a visible version marker ("v5", "API 2024-10") counts as the date signal.
 
 ## Indicators (judgement, no score)
 

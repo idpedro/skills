@@ -2,13 +2,14 @@
 """Collect public SEO, AEO and GEO evidence for a website.
 
 Usage:
-  python3 collect.py https://example.com --out /tmp/opencode/seo-audit/example [--max-pages 10] [--urls /pricing,/blog/x]
+  python3 collect.py https://example.com [--out DIR] [--max-pages 10] [--urls /pricing,/blog/x]
 
-Output: evidence.json, evidence.md, pages/*.html, endpoints/*
+Output: evidence.json, evidence.md, pages/*.html, endpoints/*, written to --out
+(default: <system temp dir>/seo-audit/<host>, i.e. Path(tempfile.gettempdir()) / "seo-audit" / host).
 Standard library only (Python 3.10+). Optional: playwright (headless render) and CRUX_API_KEY
 (field data); both degrade to "unavailable" / "unverifiable (no key)".
 
-Cost: sampling only (<= --max-pages pages, no crawl). Every request is logged in
+Cost: sampling only (<= --max-pages pages plus the --urls pages, no crawl). Every request is logged in
 evidence["probes"] with its purpose, and evidence["cost"] has the totals.
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ import re
 import struct
 import sys
 import statistics
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -111,6 +113,9 @@ VERIFICATION_META = [
 ]
 
 SKIP_TAGS = {"script", "style", "noscript", "svg", "template"}
+NAV_TAGS = {"nav", "header", "footer"}
+# Framework bindings that hold an anchor's URL when there is no real href (Vue, Alpine, Angular, AngularJS).
+JS_BOUND_HREF_ATTRS = (":href", "v-bind:href", "x-bind:href", "[href]", "ng-href", "[attr.href]")
 
 TRACKING_PARAMS = {
     "_pos", "_sid", "_ss", "_kx", "srsltid", "fbclid", "gclid", "gbraid",
@@ -298,6 +303,8 @@ class PageParser(HTMLParser):
         self.video_tags = 0
         self.iframes: list[str] = []
         self.css_background_inline = 0
+        self._nav_depth = 0
+        self._anchor_in_nav = False
 
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
@@ -310,6 +317,8 @@ class PageParser(HTMLParser):
             self.iframes.append(a["src"])
         if "data-nosnippet" in a:
             self.data_nosnippet += 1
+        if tag in NAV_TAGS:
+            self._nav_depth += 1
         if a.get("id"):
             self.ids.add(a["id"])
         elif tag == "a" and a.get("name"):
@@ -346,6 +355,7 @@ class PageParser(HTMLParser):
             self._anchor_open = True
             self._anchor_href = a.get("href")
             self._anchor_attrs = a
+            self._anchor_in_nav = self._nav_depth > 0
             self._anchor_buf = []
             self._anchor_imgs = []
         elif tag == "img":
@@ -391,6 +401,8 @@ class PageParser(HTMLParser):
 
     def handle_endtag(self, tag):
         tag = tag.lower()
+        if tag in NAV_TAGS and self._nav_depth > 0:
+            self._nav_depth -= 1
         if tag == "head":
             self._in_head = False
         elif tag == "title":
@@ -426,7 +438,12 @@ class PageParser(HTMLParser):
                 "img_count": len(self._anchor_imgs),
                 "img_alt_missing": any(not (i.get("alt") or "").strip() for i in self._anchor_imgs),
             }
+            if self._anchor_in_nav:
+                extra["in_nav"] = True
             if self._anchor_href is None:
+                bound = next((k for k in JS_BOUND_HREF_ATTRS if k in self._anchor_attrs), None)
+                if bound:
+                    extra["bound_href"] = f"{bound}={self._anchor_attrs[bound]}"[:100]
                 self.anchors_nohref.append({"text": text[:80], **extra})
             else:
                 self.anchors.append({"href": self._anchor_href, "text": text[:200], **extra, **{k: self._anchor_attrs.get(k) for k in ("rel", "hreflang", "target") if self._anchor_attrs.get(k)}})
@@ -1005,9 +1022,13 @@ def parse_meta_refresh(content: str | None) -> dict | None:
 
 
 def link_quality(parser: PageParser, html: str = "") -> dict:
-    nohref = [a for a in parser.anchors_nohref if not a.get("named")]
+    # nohref: <a> with no href and no framework binding (js_bound_href holds those); disjoint counts.
+    bound = [a for a in parser.anchors_nohref if a.get("bound_href")]
+    nohref = [a for a in parser.anchors_nohref if not a.get("named") and not a.get("bound_href")]
     js = [a for a in parser.anchors if (a.get("href") or "").strip().lower().startswith("javascript:")]
     hashes = [a for a in parser.anchors if (a.get("href") or "").strip() in ("#", "#!") or (a.get("href") or "").strip().startswith("#!")]
+    # in-page jumps (#section): crawlable-neutral, common on one-page sites; disjoint from hash_only_count
+    fragments = [a for a in parser.anchors if (a.get("href") or "").strip().startswith("#") and a not in hashes]
     onclick = [a for a in parser.anchors if a.get("onclick")]
     for a in parser.anchors:
         if not a.get("accessible_text") and a.get("labelledby"):
@@ -1022,6 +1043,8 @@ def link_quality(parser: PageParser, html: str = "") -> dict:
         "nohref_count": len(nohref), "javascript_count": len(js), "hash_only_count": len(hashes), "onclick_count": len(onclick),
         "empty_anchor_count": len(empty), "generic_anchor_count": len(generic), "long_anchor_count": len(long_),
         "img_link_without_alt": len(img_noalt),
+        "js_bound_href": {"count": len(bound), "examples": [a["bound_href"] for a in bound[:5]]},
+        "fragment_only": {"count": len(fragments), "examples": [a["href"].strip() for a in fragments[:5]]},
         "named_without_visible_text": sum(1 for a in parser.anchors if a.get("accessible_text") and not a.get("text")),
         "samples": {
             "nohref": [a.get("text") for a in nohref[:3]], "javascript": [a["href"] for a in js[:3]],
@@ -1443,6 +1466,7 @@ def analyze_page(url: str, res: dict, out_dir: Path, site_host: str, save: bool 
     anchors = parser.anchors
     internal_paths: set[str] = set()
     external_hosts: set[str] = set()
+    nav_urls: list[str] = []  # same-host links inside <nav>/<header>/<footer>, absolute, no fragment, in order
     for a in anchors:
         href = (a.get("href") or "").strip()
         if not href or href.startswith(("#", "mailto:", "tel:", "javascript:", "data:")):
@@ -1453,6 +1477,10 @@ def analyze_page(url: str, res: dict, out_dir: Path, site_host: str, save: bool 
             if path != "/":
                 path = path.rstrip("/")
             internal_paths.add(path)
+            if a.get("in_nav"):
+                nu = urllib.parse.urlunparse(parsed._replace(fragment=""))
+                if nu not in nav_urls:
+                    nav_urls.append(nu)
         elif parsed.hostname:
             external_hosts.add(parsed.hostname.lower().removeprefix("www."))
 
@@ -1500,6 +1528,9 @@ def analyze_page(url: str, res: dict, out_dir: Path, site_host: str, save: bool 
         "visible": visible_dates(visible_text, [t.get("datetime", "") for t in parser.times]),
         "date_published": (jsonld_info["dates"].get("datePublished") or [None])[0] or metas.get("article:published_time"),
         "date_modified": (jsonld_info["dates"].get("dateModified") or [None])[0] or metas.get("article:modified_time") or metas.get("og:updated_time"),
+        "date_modified_source": ("dateModified" if (jsonld_info["dates"].get("dateModified") or [None])[0] else
+                                 "article:modified_time" if metas.get("article:modified_time") else
+                                 "og:updated_time" if metas.get("og:updated_time") else None),
         "last_modified_header": (res.get("headers") or {}).get("last-modified") if res else None,
         "sitemap_lastmod": None,
         "issues": [],
@@ -1527,6 +1558,8 @@ def analyze_page(url: str, res: dict, out_dir: Path, site_host: str, save: bool 
         "text_signals": text_signals(html_text, visible_text),
         "head_extras": head_extras(links, metas),
         "_shingles": shingles(visible_text),
+        "_internal_paths": internal_paths,
+        "_nav_urls": nav_urls,
         "author_signals": author_signals,
         "dates": dates_info,
         "structured_data": schema_check(parser.jsonld_blocks),
@@ -1607,6 +1640,7 @@ def analyze_page(url: str, res: dict, out_dir: Path, site_host: str, save: bool 
             "internal_paths_count": len(internal_paths),
             "internal_paths_sample": sorted(internal_paths)[:60],
             "internal_paths_all": sorted(internal_paths)[:150],
+            "nav_links_count": len(nav_urls),
             "external_hosts": sorted(external_hosts)[:40],
             "broken_anchors": broken_anchors[:30],
             "outgoing_links_count": sum(
@@ -1921,7 +1955,7 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
     hy = sm.get("hygiene", {})
     si = sm.get("sample_issues", {})
     w(f"- `{sm['status']}` via {sm.get('discovered_via') or 'none'} {sm['url_count']} URLs index={sm['is_index']} bytes={sc.get('bytes')} declared_in_robots={sc.get('declared_in_robots')}; sections {evidence['sampling']['sections']}; "
-      f"sampled {len(pages)}/{sm['url_count']}; lastmod distinct={len(sm['lastmod_values'])} all_same={sm['all_same_lastmod']} invalid={sm.get('lastmod_invalid') or 'none'}; "
+      f"sampled {len(pages)}/{sm['url_count']} (forced --urls on top of --max-pages: {len(evidence['sampling'].get('forced') or [])}); lastmod distinct={len(sm['lastmod_values'])} all_same={sm['all_same_lastmod']} invalid={sm.get('lastmod_invalid') or 'none'}; "
       f"hreflang entries={sm['with_hreflang']}; image entries={sm.get('image_entries')}; duplicates={len(sm['duplicate_urls'])}; "
       f"priority/changefreq filled on {sum(1 for e in sm['entries_sample'] if e.get('priority'))}/{sum(1 for e in sm['entries_sample'] if e.get('changefreq'))} of {len(sm['entries_sample'])} entries.")
     sm_bad = {k: v for k, v in [("relative_urls", sc.get("relative_urls")), ("other_host_urls", sc.get("other_host_urls")), ("over_50mb", sc.get("over_50mb")), ("over_50k_urls", sc.get("over_50k_urls"))] if v}
@@ -1983,6 +2017,11 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
         w(f"| {rel(p['url'])} | {_cell(canon, 30)} | {_cell(rb, 40)} | {len(p.get('hreflang') or [])} | {im.get('count')}/{im.get('missing_alt')} | {p.get('links', {}).get('outgoing_links_count')} | "
           f"{lq.get('nohref_count')}/{lq.get('javascript_count')}/{lq.get('hash_only_count')}/{lq.get('empty_anchor_count')}/{lq.get('generic_anchor_count')} | "
           f"{er.get('total')}/{er.get('nofollow')}/{er.get('sponsored')}/{er.get('ugc')}/{er.get('no_rel')} | {p.get('scripts', {}).get('external_count')}/{p.get('scripts', {}).get('inline_count')} | {(p.get('size') or {}).get('total_bytes')} | {p.get('response_ms')} |")
+    jb = [f"{rel(p['url'])} {p['link_quality']['js_bound_href']['count']} {p['link_quality']['js_bound_href']['examples'][:2]}" for p in pages if (p.get("link_quality") or {}).get("js_bound_href", {}).get("count")]
+    fr = [f"{rel(p['url'])} {p['link_quality']['fragment_only']['count']}" for p in pages if (p.get("link_quality") or {}).get("fragment_only", {}).get("count")]
+    if jb or fr:
+        w("- js-bound hrefs (URL only in :href/x-bind/ng-href, not crawlable): " + ("; ".join(jb[:6]) or "none")
+          + ". #fragment-only links (in-page, not counted as non-crawlable): " + (", ".join(fr[:8]) + (f" (+{len(fr) - 8})" if len(fr) > 8 else "") if fr else "none") + ".")
     anomalies = []
     for p in pages:
         x = []
@@ -2058,6 +2097,9 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
         if parts:
             drows.append(f"- {rel(p['url'])}: " + "; ".join(parts))
     w("\n".join(drows) if drows else "- OK: no dated, authored or trust-linked pages in the sample (none needed unless the profile is blog/news/ecommerce).")
+    same = (evidence.get("dates") or {}).get("identical_across_pages")
+    if same:
+        w(f"- Same {same['source']} `{same['value']}` on all {same['pages']} sampled pages: likely a build-time stamp, not an edit date.")
     w(f"- Pages with no author signal: {sum(1 for p in pages if not any((p.get('author_signals') or {}).values()))}/{len(pages)}; with no privacy/terms/contact/about link: {sum(1 for p in pages if not any((p.get('trust_links') or {}).values()))}/{len(pages)}.")
 
     # ---- text
@@ -2105,7 +2147,10 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
     hbad = [h for h in hc["pages"] if h["invalid_codes"] or h["reciprocal_missing"] or not h["self_ref"] or h["duplicate_codes"]]
     w(f"- hreflang: pages with tags={sum(1 for h in hc['pages'] if h['count'])}, x-default anywhere={hc['x_default_anywhere']}, methods={hc.get('methods')}. " + ("OK" if not hbad else "; ".join(f"{rel(h['url'])} invalid={h['invalid_codes']} self={h['self_ref']} missing={[rel(m['to']) for m in h['reciprocal_missing']]}" for h in hbad if h["count"])))
     orp = evidence["orphans"]
-    w(f"- Possible orphans (hint only): {paths(orp['possible_orphans'], 8) or 'none'}.")
+    w(f"- Possible orphans (hint only; every link counts, nav included): {paths(orp['possible_orphans'], 8) or 'none'}. Linked from another page's nav/header/footer: {orp.get('nav_linked')}/{orp.get('checked')}.")
+    nlc = evidence.get("nav_link_check") or {}
+    w(f"- Nav links outside the sample (home nav/header/footer, HEAD): checked {nlc.get('checked')}{' (capped at 30)' if nlc.get('capped') else ''}, broken: "
+      + ("; ".join(f"{rel(b['url'])} {b['status']}" for b in nlc.get("broken", [])[:8]) + (f" (+{len(nlc['broken']) - 8})" if len(nlc.get("broken", [])) > 8 else "") if nlc.get("broken") else "none (OK)") + ".")
     ilc = evidence.get("internal_link_checks", {})
     w(f"- Internal link targets outside the sample: checked {ilc.get('checked')}, broken {len(ilc.get('broken', []))}, redirected {len(ilc.get('redirected', []))}: " + ("OK" if not (ilc.get("broken") or ilc.get("redirected")) else "; ".join(f"{rel(r['url'])} {r.get('status')}" for r in ilc.get("results", []) if r.get("status") != 200)[:300]))
 
@@ -2117,9 +2162,9 @@ def build_evidence_md(evidence: dict, ai_matrix: list[dict], raw: str, host: str
 def main() -> int:
     ap = argparse.ArgumentParser(description="Collect public SEO/AEO/GEO evidence for a site.")
     ap.add_argument("url", help="URL or domain (e.g. https://example.com or example.com)")
-    ap.add_argument("--out", help="Output dir (default: /tmp/opencode/seo-audit/<host>)")
-    ap.add_argument("--max-pages", type=int, default=10, help="Max pages to open, home included (default: 10)")
-    ap.add_argument("--urls", default="", help="Comma-separated paths or URLs that must be sampled (e.g. /pricing,/blog/post)")
+    ap.add_argument("--out", help=f"Output dir (default: {Path(tempfile.gettempdir()) / 'seo-audit'}/<host>)")
+    ap.add_argument("--max-pages", type=int, default=10, help="Max pages to sample, home included; --urls pages come on top (default: 10)")
+    ap.add_argument("--urls", default="", help="Comma-separated paths or URLs that must be sampled, added on top of --max-pages (e.g. /pricing,/blog/post)")
     ap.add_argument("--timeout", type=int, default=15)
     ap.add_argument("--alt-host", default="", help="host[:port] to test as the www/apex alternative (default: derived from the site host)")
     ap.add_argument("--bot-pages", type=int, default=5, help="Googlebot UA re-fetch of up to N sampled pages besides home (default 5; 0 disables)")
@@ -2136,7 +2181,7 @@ def main() -> int:
         print("Invalid URL", file=sys.stderr)
         return 2
     site_url = urllib.parse.urlunparse((parsed.scheme, parsed.netloc, parsed.path or "/", "", "", ""))
-    out_dir = Path(args.out) if args.out else Path("/tmp/opencode/seo-audit") / host
+    out_dir = Path(args.out) if args.out else Path(tempfile.gettempdir()) / "seo-audit" / host
     out_dir.mkdir(parents=True, exist_ok=True)
     site_host = host.removeprefix("www.")
 
@@ -2388,8 +2433,14 @@ def main() -> int:
         evidence["effective_home"] = {"url": eff, "via": "meta_refresh", "delay": root_refresh["delay"], "root_url": final_root}
         add_url(eff)
     origin_root = urllib.parse.urlunparse((parsed_final.scheme, parsed_final.netloc, "/", "", "", ""))
+    # --urls are additive: they sit right after home but do not use --max-pages slots.
+    forced_urls: list[str] = []
     for forced in [u.strip() for u in args.urls.split(",") if u.strip()]:
+        before = len(sample_urls)
         add_url(urllib.parse.urljoin(origin_root, forced))
+        if len(sample_urls) > before:
+            forced_urls.append(sample_urls[-1])
+    page_cap = max(args.max_pages, 1) + len(forced_urls)
     home_for_locale = evidence.get("effective_home", {}).get("url") or final_root
     sections, locale_alternates = sitemap_sections([e["loc"] for e in sitemap_entries], home_for_locale)
     for key in sections:
@@ -2398,16 +2449,18 @@ def main() -> int:
     main_queues = [v for k, v in sections.items() if not LOW_VALUE_SECTION.match(k)]
     low_queues = [v for k, v in sections.items() if LOW_VALUE_SECTION.match(k)]
     for queues in (main_queues, low_queues):
-        while len(sample_urls) < args.max_pages and any(queues):
+        while len(sample_urls) < page_cap and any(queues):
             for q in queues:
-                if q and len(sample_urls) < args.max_pages:
+                if q and len(sample_urls) < page_cap:
                     add_url(q.pop(0))
-    sample_urls = sample_urls[: max(args.max_pages, 1 + len([u for u in args.urls.split(",") if u.strip()]))]
+    sample_urls = sample_urls[:page_cap]
     # one other-locale page (beyond the cap) so hreflang reciprocity can be checked
     for alt in locale_alternates[:1]:
         add_url(alt)
     evidence["sampling"] = {
-        "strategy": "home + forced --urls + round-robin by site section (segment after the locale on localized sites; important slugs first, low-value sections like jobs/legal last) + 1 other-locale page",
+        "strategy": "home + forced --urls (on top of --max-pages) + round-robin by site section (segment after the locale on localized sites; important slugs first, low-value sections like jobs/legal last) + 1 other-locale page",
+        "max_pages": args.max_pages,
+        "forced": forced_urls,
         "locale_alternates": locale_alternates,
         "sections": section_counts,
     }
@@ -2477,6 +2530,28 @@ def main() -> int:
             broken_links.append(rec)
     redirected_links = [r for r in link_checks if r.get("redirect_history")]
     evidence["internal_link_checks"] = {"checked": len(link_checks), "broken": broken_links, "redirected": redirected_links, "results": link_checks}
+
+    # status of the home's nav/header/footer links that are not in the sample (HEAD, GET fallback), max 30
+    home_page = root_page  # the effective home when the root is a meta-refresh stub
+    known_status = {norm_url(r["url"]): r for r in link_checks}
+    nav_targets = [u for u in home_page.get("_nav_urls") or [] if norm_url(u) not in sampled_norms]
+    nav_seen: set[str] = set()
+    nav_targets = [u for u in nav_targets if not (norm_url(u) in nav_seen or nav_seen.add(norm_url(u)))]
+    NAV_CHECK_CAP = 30
+    nav_broken = []
+    for target in nav_targets[:NAV_CHECK_CAP]:
+        prev = known_status.get(norm_url(target))
+        if prev is not None:
+            status = prev.get("status")
+        else:
+            res = fetch(target, timeout=min(10, args.timeout), purpose="nav-link", method="HEAD")
+            if not res.get("status") or res.get("status") in (403, 405, 501):
+                res = fetch(target, timeout=min(10, args.timeout), max_bytes=100_000, purpose="nav-link")
+            status = res.get("status")
+        if not status or status >= 400:
+            nav_broken.append({"url": target, "status": status, "from": home_page.get("url")})
+    evidence["nav_link_check"] = {"checked": min(len(nav_targets), NAV_CHECK_CAP), "broken": nav_broken,
+                                  "capped": len(nav_targets) > NAV_CHECK_CAP}
 
     # discover alternate endpoint links declared on home
     evidence["declared_alternates"] = root_page.get("alternate_links", []) if pages else []
@@ -2562,7 +2637,10 @@ def main() -> int:
             sm_issues["non_200"].append(p["url"])
         elif p.get("noindex"):
             sm_issues["noindex"].append(p["url"])
-        if p.get("redirect_history"):
+        # only when this exact URL redirects: the home page reuses the target fetch, whose history
+        # may start at another host (apex vs www) than the sitemap URL
+        hist_ = p.get("redirect_history") or []
+        if hist_ and same_url(hist_[0].get("from") or "", p["url"]):
             sm_issues["redirected"].append(p["url"])
         if p.get("canonical_mismatch"):
             sm_issues["non_canonical"].append(p["url"])
@@ -2647,6 +2725,19 @@ def main() -> int:
         d["sitemap_lastmod"] = lm
         d["issues"] = date_issues(d)
 
+    # build-time stamps: one dateModified / sitemap lastmod shared by every sampled page
+    ok_dated = [p for p in pages if p.get("status") == 200]
+    identical = None
+    if len(ok_dated) >= 3:
+        for key in ("date_modified", "sitemap_lastmod"):
+            vals = [p["dates"].get(key) for p in ok_dated]
+            if all(vals) and len(set(vals)) == 1:
+                source = ("sitemap lastmod" if key == "sitemap_lastmod" else
+                          ", ".join(sorted({p["dates"].get("date_modified_source") or "?" for p in ok_dated})))
+                identical = {"value": vals[0], "source": source, "pages": len(ok_dated)}
+                break
+    evidence["dates"] = {"identical_across_pages": identical}
+
     # title / description quality across the sample (SEO-41/44)
     GENERIC_TITLES = {"home", "início", "inicio", "index", "untitled", "página inicial", "pagina inicial", "welcome", "bem-vindo",
                       "new page", "document", "app", "página sem título"}
@@ -2683,29 +2774,53 @@ def main() -> int:
     }
 
     # possible orphans inside the sample (SEO-28): a hint only, never proof
+    # Every link counts, nav/header/footer included, with no per-page cap (a long docs sidebar
+    # would otherwise push most targets past internal_paths_all's 150 entries).
+    def link_set(q: dict) -> set:
+        return q.get("_internal_paths") or set(q.get("links", {}).get("internal_paths_all", []))
+
+    def nav_path_set(q: dict) -> set:
+        return {(urllib.parse.urlparse(u).path or "/").rstrip("/") or "/" for u in q.get("_nav_urls") or []}
+
     inbound: Counter = Counter()
+    nav_inbound: Counter = Counter()
     for q in pages:
-        for path in set(q.get("links", {}).get("internal_paths_all", [])):
+        for path in link_set(q):
             inbound[path] += 1
+        for path in nav_path_set(q):
+            nav_inbound[path] += 1
     orphan_candidates = []
     checked_orphans = 0
+    nav_linked = 0
     for p in pages[1:]:
         if norm_url(p["url"]) not in sitemap_norms or p.get("status") != 200:
             continue
         checked_orphans += 1
         path = urllib.parse.urlparse(p["url"]).path or "/"
         path = path.rstrip("/") or "/"
-        self_links = 1 if path in set(p.get("links", {}).get("internal_paths_all", [])) else 0
+        self_links = 1 if path in link_set(p) else 0
+        if nav_inbound[path] - (1 if path in nav_path_set(p) else 0) > 0:
+            nav_linked += 1
         if inbound[path] - self_links <= 0:
             orphan_candidates.append(p["url"])
+    for q in pages:
+        q.pop("_internal_paths", None)
+        q.pop("_nav_urls", None)
     evidence["orphans"] = {
-        "checked": checked_orphans, "possible_orphans": orphan_candidates[:30],
+        "checked": checked_orphans, "possible_orphans": orphan_candidates[:30], "nav_linked": nav_linked,
         "caveat": "only the sampled pages' links are known; treat as a hint, not proof",
     }
 
     # mobile parity (SEO-19)
     mres = fetch(final_root, ua=UA_MOBILE, timeout=args.timeout, max_bytes=2_000_000, purpose="mobile-home")
     mpage = analyze_page(final_root, mres, out_dir, site_host, save=False)
+    mobile_url, m_refresh = final_root, None
+    # the desktop side compares the effective home (root meta refresh followed); do the same on mobile
+    if evidence.get("effective_home") and (mpage.get("meta_refresh") or {}).get("target"):
+        m_refresh = {"from": final_root, "target": mpage["meta_refresh"]["target"], "delay": mpage["meta_refresh"]["delay"]}
+        mobile_url = urllib.parse.urljoin(final_root, m_refresh["target"])
+        mres = fetch(mobile_url, ua=UA_MOBILE, timeout=args.timeout, max_bytes=2_000_000, purpose="mobile-home")
+        mpage = analyze_page(mobile_url, mres, out_dir, site_host, save=False)
 
     def signature(pg: dict) -> dict:
         return {
@@ -2728,8 +2843,8 @@ def main() -> int:
     if dsig["missing_alt"] != msig["missing_alt"]:
         diffs.append("images_alt")
     evidence["mobile"] = {
-        "url": final_root, "ua": UA_MOBILE, "status": mres.get("status"), "probe_id": mres.get("probe_id"),
-        "desktop": dsig, "mobile": msig, "differences": diffs,
+        "url": mobile_url, "ua": UA_MOBILE, "status": mres.get("status"), "probe_id": mres.get("probe_id"),
+        "meta_refresh_followed": m_refresh, "desktop": dsig, "mobile": msig, "differences": diffs,
     }
 
     # favicon (SEO-47)
@@ -3014,7 +3129,10 @@ def main() -> int:
         if p.get("broken_anchors"):
             flags.append(f"In-page anchors point to missing IDs on {u}: {p.get('broken_anchors')[:10]}")
         if p.get("links", {}).get("outgoing_links_count", 0) == 0:
-            group_flag("Page without outgoing links", u)
+            if ((p.get("link_quality") or {}).get("fragment_only") or {}).get("count"):
+                group_flag("Page without outgoing links (only in-page #fragment links; normal for a one-page site)", u)
+            else:
+                group_flag("Page without outgoing links", u)
         if p.get("js_shell_suspected"):
             flags.append(f"Content may depend on JavaScript (little text/headings/links in raw HTML): {u}")
         if p.get("status") == 200:
@@ -3041,6 +3159,8 @@ def main() -> int:
             lq = p["link_quality"]
             if lq["nohref_count"] or lq["javascript_count"] or lq["hash_only_count"]:
                 group_flag("Non-crawlable links (<a> without href, javascript:, bare #)", u)
+            if lq["js_bound_href"]["count"]:
+                group_flag("Links whose URL exists only in a JS binding (:href, x-bind:href, ng-href…; no href in raw HTML)", u)
             if lq["empty_anchor_count"] or lq["generic_anchor_count"] or lq["img_link_without_alt"]:
                 group_flag("Empty, generic or alt-less image anchors", u)
             if p["noindex_canonical_other"]:
@@ -3068,6 +3188,14 @@ def main() -> int:
         flags.append(f"Duplicate meta description on {len(group)} URLs: {group[:8]}")
     if broken_links:
         flags.append(f"Broken internal links in sample: {[b['url'] for b in broken_links][:8]}")
+    nlc = evidence["nav_link_check"]
+    nav_new = [b for b in nlc["broken"] if b["url"] not in {x["url"] for x in broken_links}]
+    if nav_new:
+        flags.append(f"Broken navigation links on home ({len(nlc['broken'])} of {nlc['checked']} checked outside the sample): "
+                     f"{[(b['url'], b['status']) for b in nav_new][:6]}")
+    same_date = evidence["dates"]["identical_across_pages"]
+    if same_date:
+        flags.append(f"Info: all {same_date['pages']} sampled pages share {same_date['source']} {same_date['value']} (likely a build-time stamp, not a real edit date)")
     if evidence["sitemap"].get("duplicate_urls"):
         flags.append(f"Duplicate URLs in sitemap: {evidence['sitemap']['duplicate_urls'][:5]}")
     rt = evidence["root_response_ms"]

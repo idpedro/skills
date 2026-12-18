@@ -28,12 +28,20 @@ v3 additions (all reachable only through --urls, so the sitemap stays at 19 URLs
   hreflang-bad, canon-redirect / canon-404 / canon-to-noindex, noindex-canon, jsonld-bad, boiler-1..3, directives.
 - /old-url 301 -> /pricing; /moved-temp 302 -> /pricing; /big-page > 2 MB with canonical and JSON-LD after the cut.
 - FixtureSite(**cfg): soft404, robots (200|404|500|big), favicon, lang_redirect, alt_status.
+- /qa/spa (only via --urls): in-page #fragment links (with matching ids), 5 anchors whose URL lives only in a
+  JS binding (:href, x-bind:href, v-bind:href, [href], ng-href) and one plain <a> without href.
+- FixtureSite(big_nav=True): every HTML page's <nav> also links 160 /a-nav/NNN paths (404) and every /tools/* page,
+  so the nav is longer than the per-page link cap and the nav-link check hits its 30-link cap.
+- FixtureSite(build_stamp="2026-12-01T00:00:00Z"): every HTML page gets article:modified_time = the stamp and
+  JSON-LD dateModified is rewritten to it (a build-time date shared by all pages).
+- FixtureSite(sitemap_alt=True, sitemap_extra=["/old-url"]): extra paths appended to /sitemap-0.xml.
 - Host "localhost" answers with a redirect to 127.0.0.1 (alt-host probe).
 - Sitemap lists 12 /tools/* URLs, then /jobs/* and /legal/terms (low-value), then /blog/post-1, /pricing, /docs/start, /en.
 """
 from __future__ import annotations
 
 import json
+import re
 import struct
 import threading
 import zlib
@@ -100,6 +108,16 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _send(self, status: int, body, ctype: str = "text/html; charset=utf-8", headers: dict | None = None):
+        cfg = self.server.cfg
+        if isinstance(body, str) and ctype.startswith("text/html"):
+            if cfg.get("big_nav"):
+                extra = "".join(f'<a href="/a-nav/{i:03d}">n{i}</a>' for i in range(160))
+                extra += "".join(f'<a href="{t}">{t}</a>' for t in TOOLS)
+                body = body.replace("<nav>", "<nav>" + extra, 1)
+            if cfg.get("build_stamp"):
+                stamp = cfg["build_stamp"]
+                body = re.sub(r'"dateModified": "[^"]*"', f'"dateModified": "{stamp}"', body)
+                body = body.replace("</head>", f'<meta property="article:modified_time" content="{stamp}"></head>', 1)
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -151,7 +169,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, ('<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                                     f'<sitemap><loc>{base}/sitemap-0.xml</loc></sitemap></sitemapindex>'), "application/xml")
         if cfg.get("sitemap_alt") and path == "/sitemap-0.xml":
-            locs = "".join(f"<url><loc>{base}{p}</loc></url>" for p in ["/", "/pricing", "/blog/post-1", "/docs/start", "/jobs/engineer"])
+            locs = "".join(f"<url><loc>{base}{p}</loc></url>" for p in ["/", "/pricing", "/blog/post-1", "/docs/start", "/jobs/engineer"]
+                           + list(cfg.get("sitemap_extra") or []))
             return self._send(200, ('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                                     f'{locs}</urlset>'), "application/xml")
         if path == "/sitemap.xml" and not cfg.get("sitemap_alt"):
@@ -183,6 +202,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect(302, f"{base}/pricing")
         if path == "/" and cfg.get("root_refresh"):
             return self._send(200, '<!doctype html><meta http-equiv="refresh" content="0;url=/docs/start">')
+        if path == "/qa/spa":
+            body = ('<a href="#about">About</a> <a href="#work">Work</a> <a href="#">Top</a> '
+                    '<a :href="item.url">Vue short</a> <a x-bind:href="link">Alpine</a> <a v-bind:href="p.url">Vue long</a> '
+                    '<a [href]="u">Angular</a> <a ng-href="{{u}}">AngularJS</a> <a>plain no href</a>'
+                    '<section id="about">About us</section><section id="work">Work</section>')
+            return self._send(200, page(base, path, title="QA spa", h1="QA spa", body_extra=body))
         if path == "/qa/anchors":
             body = ('<a href="/a1"><svg viewBox="0 0 1 1"></svg></a> '
                     '<a href="/a2" aria-label="Open menu"><svg viewBox="0 0 1 1"></svg></a> '

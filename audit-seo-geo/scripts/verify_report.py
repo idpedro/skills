@@ -150,10 +150,51 @@ _ID = re.compile(r"\b(?:[A-Za-z0-9]+[_-]){1,}[A-Za-z0-9]+\b|\b[a-z]+_[a-z0-9_]+\
 _ACCENT = re.compile(r"[áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÉÈÊÍÓÒÔÕÚÇ]")
 
 
+_QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|«[^»\n]*»')
+_WORD = re.compile(r"[A-Za-zÀ-ÿ]+")
+# Language codes common on the web. Portuguese function words (de, da, do, no, em, se, as, os) are left out
+# so that "ja e se" or "ja no" still read as prose.
+LOCALE_CODES = {
+    "ar", "bg", "ca", "cs", "el", "en", "es", "et", "eu", "fa", "fi", "fr", "gl", "he", "hi", "hr", "hu", "id",
+    "it", "ja", "ko", "lt", "lv", "ms", "nb", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sr", "sv", "th", "tr",
+    "uk", "vi", "zh",
+}
+LOCALE_CONTEXT = {
+    "idioma", "idiomas", "língua", "línguas", "lingua", "linguas", "locale", "locales", "hreflang", "hreflangs",
+    "versão", "versões", "versao", "versoes", "lang", "language", "languages", "tradução", "traduções",
+    "código", "códigos", "iso", "alvos", "alvo",
+}
+_LIST_SEP = r"(?:,|/|\||;|\be\b|\band\b|\bou\b|\bor\b)"
+
+
 def strip_non_prose(text: str) -> str:
     text = _CODE.sub(" ", text)
     text = _URL.sub(" ", text)
+    text = _QUOTED.sub(" ", text)
     return _ID.sub(" ", text)
+
+
+def _is_locale_code(prose: str, m: re.Match) -> bool:
+    """A banned word that is also a language code ("ja") is exempt when the context says it is a code:
+    written in capitals, in parentheses, next to idioma/locale/hreflang/versão, or in a list of codes."""
+    word = m.group()
+    if word.lower() not in LOCALE_CODES:
+        return False
+    if word.isupper():
+        return True
+    before, after = prose[:m.start()], prose[m.end():]
+    if re.search(r"\(\s*$", before) and re.match(r"\s*\)", after):
+        return True
+    if any(w.lower() in LOCALE_CONTEXT for w in _WORD.findall(before)[-3:]):
+        return True
+    nxt = _WORD.match(after.lstrip(" :=,"))
+    if nxt and nxt.group().lower() in LOCALE_CONTEXT:
+        return True
+    prev_code = re.search(r"([A-Za-zÀ-ÿ]+)\s*" + _LIST_SEP + r"\s*$", before)
+    if prev_code and prev_code.group(1).lower() in LOCALE_CODES:
+        return True
+    next_code = re.match(r"\s*" + _LIST_SEP + r"\s*([A-Za-zÀ-ÿ]+)", after)
+    return bool(next_code and next_code.group(1).lower() in LOCALE_CODES)
 
 
 def diacritics_problems(texts: list[str]) -> list[str]:
@@ -164,8 +205,8 @@ def diacritics_problems(texts: list[str]) -> list[str]:
     need = max(1 if letters >= 100 else 0, letters // 400)
     if accents < need:
         problems.append(f"only {accents} accented characters in {letters} characters of prose (need at least {need})")
-    words = re.findall(r"[A-Za-zÀ-ÿ]+", prose)
-    bad = sorted({w.lower() for w in words if w.lower() in PT_BANNED})
+    bad = sorted({m.group().lower() for m in _WORD.finditer(prose)
+                  if m.group().lower() in PT_BANNED and not _is_locale_code(prose, m)})
     if bad:
         problems.append("unaccented words: " + ", ".join(bad))
     return problems
@@ -183,7 +224,7 @@ def prose_fields(report: dict) -> list[tuple[str, str]]:
         add(f"site.{k}", site.get(k))
     add("site.profile.notes", site.get("profile", {}).get("notes"))
     for section in ("checks", "indicators", "popular", "owner_checklist"):
-        for cid, c in (report.get(section) or {}).items():
+        for cid, c in _section(report, section).items():
             if isinstance(c, dict):
                 add(f"{section}.{cid}.note", c.get("note"))
                 for n, ev in enumerate(c.get("evidence") or []):
@@ -234,6 +275,28 @@ def _score_ok(result, score) -> str | None:
     return None if score is None else f"{result} needs score null"
 
 
+def _section(report: dict, name: str) -> dict:
+    """A keyed section without its `_`-prefixed keys (read-only hints and comments)."""
+    sec = report.get(name) or {}
+    return {k: v for k, v in sec.items() if not str(k).startswith("_")} if isinstance(sec, dict) else {}
+
+
+def rubric_hint(d: dict) -> dict:
+    """The read-only `_rubric` hint scaffold writes on each check."""
+    return {"weight": d.get("weight"), "exclusion": bool(d.get("exclusion")), "category": d.get("_category")}
+
+
+def _check_hint(iss: Issues, cid: str, entry, d: dict | None) -> None:
+    hint = entry.get("_rubric") if isinstance(entry, dict) else None
+    if not isinstance(hint, dict) or not d:
+        return
+    want = rubric_hint(d)
+    diff = [k for k, v in want.items() if k in hint and hint[k] != v]
+    if diff:
+        iss.warn(1, f"checks.{cid}._rubric", f"hint disagrees with the rubric on {', '.join(diff)} (rubric: "
+                 + ", ".join(f"{k}={want[k]!r}" for k in diff) + ")", "ignore it, or re-run scaffold_report.py to refresh hints")
+
+
 def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issues:
     iss = Issues()
     modes = report.get("modes")
@@ -244,10 +307,10 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
     profile = (report.get("site") or {}).get("profile") or {}
     defs = seo_check_defs(rubric)
     required = required_check_ids(rubric, modes)
-    checks = report.get("checks") or {}
-    popular = report.get("popular") or {}
-    indicators = report.get("indicators") or {}
-    owner = report.get("owner_checklist") or {}
+    checks = _section(report, "checks")
+    popular = _section(report, "popular")
+    indicators = _section(report, "indicators")
+    owner = _section(report, "owner_checklist")
     pop_defs = popular_defs(rubric, modes)
     ind_defs = indicator_defs(rubric, modes)
     own_defs = owner_defs(rubric, modes)
@@ -274,8 +337,8 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
                 iss.err(10, f"popular.{pid}", f"popular item belongs to a mode not selected ({modes})", "remove it")
             else:
                 iss.err(1, f"popular.{pid}", "id is not in the rubric", "remove it or fix the id")
-    for iid in ind_defs:
-        if iid not in indicators:
+    for iid, d in ind_defs.items():
+        if iid not in indicators and applicable(d, profile):
             iss.err(1, f"indicators.{iid}", "indicator is missing", f'add "{iid}" with signal, evidence and note')
     all_ind = {i["id"]: m for m in MODES for i in rubric.get("indicators", {}).get(m, [])}
     for iid in indicators:
@@ -318,6 +381,7 @@ def verify(report: dict, rubric: dict, sources: set[str] | None = None) -> Issue
     for cid in required:
         if cid in checks:
             check_scored("checks", cid, checks[cid], defs.get(cid))
+            _check_hint(iss, cid, checks[cid], defs.get(cid))
     for pid in pop_defs:
         if pid in popular:
             check_scored("popular", pid, popular[pid], None)
@@ -417,6 +481,11 @@ def main() -> int:
         print(f"ERROR cannot read {args.report}: {e}", file=sys.stderr)
         return 1
     iss = verify(report, rubric, known_sources(rubric, rubric_path))
+    return print_issues(iss)
+
+
+def print_issues(iss: Issues) -> int:
+    """Print warnings, errors and the one-line summary; return the exit code."""
     for w in iss.warnings:
         print(f"WARN  [R{w['rule']}] {w['path']}: {w['message']}" + (f" | fix: {w['fix']}" if w["fix"] else ""))
     for e in iss.errors:
